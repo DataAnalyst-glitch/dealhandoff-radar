@@ -1,18 +1,213 @@
 import React, { useEffect, useState } from 'react';
 import { invoke } from '@forge/bridge';
 
-function App() {
-    const [data, setData] = useState(null);
-
-    useEffect(() => {
-        invoke('getText', { example: 'my-invoke-variable' }).then(setData);
-    }, []);
-
-    return (
-        <div>
-            {data ? data : 'Loading...'}
-        </div>
-    );
+function StatusBadge({ status }) {
+  const colors = {
+    STALLED: { bg: '#FF5630', text: 'white' },
+    AT_RISK: { bg: '#FF8B00', text: 'white' },
+    ON_TRACK: { bg: '#36B37E', text: 'white' },
+  };
+  const style = colors[status] || { bg: '#6B778C', text: 'white' };
+  return (
+    <span style={{
+      background: style.bg, color: style.text,
+      padding: '2px 8px', borderRadius: '4px',
+      fontSize: '11px', fontWeight: 'bold'
+    }}>
+      {status}
+    </span>
+  );
 }
 
-export default App;
+function HandoffBadge({ status }) {
+  const colors = {
+    AWAITING_ACCEPTANCE: '#FF8B00',
+    SENT: '#0052CC',
+    ACCEPTED: '#36B37E',
+    NOT_READY: '#6B778C',
+    BLOCKED: '#FF5630',
+  };
+  return (
+    <span style={{
+      background: colors[status] || '#6B778C', color: 'white',
+      padding: '2px 6px', borderRadius: '3px',
+      fontSize: '10px'
+    }}>
+      {status}
+    </span>
+  );
+}
+
+export default function App() {
+  const [stalledDeals, setStalledDeals] = useState([]);
+  const [pendingHandoffs, setPendingHandoffs] = useState([]);
+  const [teamWorkload, setTeamWorkload] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState('stalled');
+
+  useEffect(() => {
+    Promise.all([
+      invoke('get-stalled-deals', { days: '5' }),
+      invoke('get-pending-handoffs', {}),
+      invoke('get-team-workload', {})
+    ]).then(([stalled, handoffs, workload]) => {
+      setStalledDeals(stalled.deals || []);
+      setPendingHandoffs(handoffs.handoffs || []);
+      setTeamWorkload(workload.teams || []);
+      setLoading(false);
+    }).catch(() => setLoading(false));
+  }, []);
+
+  if (loading) {
+    return (
+      <div style={{ padding: '24px', textAlign: 'center', color: '#6B778C' }}>
+        Loading Brokerage Control Center...
+      </div>
+    );
+  }
+
+  const tabs = [
+    { id: 'stalled', label: `Stalled Deals (${stalledDeals.length})` },
+    { id: 'handoffs', label: `Pending Handoffs (${pendingHandoffs.length})` },
+    { id: 'workload', label: `Team Workload (${teamWorkload.length})` },
+  ];
+
+  return (
+    <div style={{ fontFamily: 'sans-serif', padding: '24px', maxWidth: '960px' }}>
+      <div style={{ marginBottom: '24px' }}>
+        <h1 style={{ fontSize: '22px', fontWeight: 'bold', color: '#0052CC', margin: 0 }}>
+          DealHandoff Radar
+        </h1>
+        <p style={{ color: '#6B778C', margin: '4px 0 0 0', fontSize: '14px' }}>
+          Brokerage Control Center — Track deals, detect handoff gaps, move stalled work forward
+        </p>
+      </div>
+
+      <div style={{ display: 'flex', gap: '12px', marginBottom: '24px', flexWrap: 'wrap' }}>
+        {[
+          { label: 'Stalled', value: stalledDeals.length, color: '#FF5630' },
+          { label: 'Pending Handoffs', value: pendingHandoffs.length, color: '#FF8B00' },
+          { label: 'Teams', value: teamWorkload.length, color: '#0052CC' },
+        ].map(card => (
+          <div key={card.label} style={{
+            flex: '1 1 140px', background: '#F4F5F7',
+            border: `2px solid ${card.color}`, borderRadius: '8px',
+            padding: '12px 16px', textAlign: 'center'
+          }}>
+            <div style={{ fontSize: '28px', fontWeight: 'bold', color: card.color }}>
+              {card.value}
+            </div>
+            <div style={{ fontSize: '12px', color: '#6B778C' }}>{card.label}</div>
+          </div>
+        ))}
+      </div>
+
+      <div style={{ display: 'flex', gap: '0', borderBottom: '2px solid #DFE1E6', marginBottom: '20px' }}>
+        {tabs.map(tab => (
+          <button key={tab.id} onClick={() => setActiveTab(tab.id)} style={{
+            padding: '8px 16px', border: 'none', background: 'none',
+            cursor: 'pointer', fontSize: '14px', fontWeight: activeTab === tab.id ? 'bold' : 'normal',
+            color: activeTab === tab.id ? '#0052CC' : '#6B778C',
+            borderBottom: activeTab === tab.id ? '2px solid #0052CC' : 'none',
+            marginBottom: '-2px'
+          }}>
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {activeTab === 'stalled' && (
+        <div>
+          {stalledDeals.length === 0 ? (
+            <p style={{ color: '#6B778C' }}>No stalled deals. All deals are progressing.</p>
+          ) : stalledDeals.map(deal => (
+            <div key={deal.dealRef} style={{
+              background: '#FAFBFC', border: '1px solid #DFE1E6',
+              borderRadius: '6px', padding: '16px', marginBottom: '12px'
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '8px' }}>
+                <div>
+                  <strong style={{ color: '#172B4D' }}>{deal.dealRef}</strong>
+                  <span style={{ color: '#6B778C', marginLeft: '8px', fontSize: '13px' }}>{deal.title}</span>
+                </div>
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                  <span style={{ fontSize: '12px', color: '#6B778C' }}>{deal.stage}</span>
+                  <HandoffBadge status={deal.handoffStatus} />
+                </div>
+              </div>
+              <div style={{ marginTop: '8px', fontSize: '13px', color: '#6B778C' }}>
+                👤 {deal.owner} · 🕒 {deal.daysStalled} days stalled
+              </div>
+              <div style={{ marginTop: '6px', fontSize: '13px', color: '#0052CC' }}>
+                → {deal.nextAction}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {activeTab === 'handoffs' && (
+        <div>
+          {pendingHandoffs.length === 0 ? (
+            <p style={{ color: '#6B778C' }}>No pending handoffs.</p>
+          ) : pendingHandoffs.map(h => (
+            <div key={h.dealRef} style={{
+              background: '#FFFAE6', border: '1px solid #FFD700',
+              borderRadius: '6px', padding: '16px', marginBottom: '12px'
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                <div>
+                  <strong>{h.dealRef}</strong>
+                  <span style={{ color: '#6B778C', marginLeft: '8px', fontSize: '13px' }}>{h.title}</span>
+                </div>
+                <HandoffBadge status={h.handoffStatus} />
+              </div>
+              <div style={{ marginTop: '8px', fontSize: '13px', color: '#6B778C' }}>
+                ▪ Stage: {h.stage} · Team: {h.team}
+              </div>
+              {h.blockers?.length > 0 && (
+                <div style={{ marginTop: '6px', fontSize: '12px', color: '#FF5630' }}>
+                  ⛔ {h.blockers.join(' · ')}
+                </div>
+              )}
+              <div style={{ marginTop: '6px', fontSize: '13px', color: '#0052CC' }}>
+                → {h.nextAction}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {activeTab === 'workload' && (
+        <div>
+          {teamWorkload.map(team => (
+            <div key={team.team} style={{
+              background: '#FAFBFC', border: '1px solid #DFE1E6',
+              borderRadius: '6px', padding: '16px', marginBottom: '12px'
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                <strong style={{ fontSize: '15px' }}>👥 {team.team}</strong>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  {team.stalled > 0 && <StatusBadge status="STALLED" />}
+                  {team.atRisk > 0 && <StatusBadge status="AT_RISK" />}
+                  {team.active > 0 && <StatusBadge status="ON_TRACK" />}
+                </div>
+              </div>
+              <div style={{ marginTop: '8px', fontSize: '13px', color: '#6B778C' }}>
+                {team.stalled} stalled · {team.atRisk} at risk · {team.active} on track
+                · Deals: {team.deals?.join(', ')}
+              </div>
+            </div>
+          ))}
+          <p style={{ fontSize: '11px', color: '#97A0AF', marginTop: '16px', fontStyle: 'italic' }}>
+            Team relationships: illustrative data. Real Atlassian Teamwork Graph API integration in progress.
+          </p>
+        </div>
+      )}
+
+      <p style={{ fontSize: '11px', color: '#97A0AF', marginTop: '24px', fontStyle: 'italic' }}>
+        DealHandoff Radar — Demo data only. All deals, names and properties are fictional. Engineering authority rests with the operations team.
+      </p>
+    </div>
+  );
+}
