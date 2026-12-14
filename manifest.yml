@@ -4,24 +4,24 @@ modules:
       resource: main-custom-ui/entry
       resolver:
         function: resolver
-      title: Brokerage Control Center
+      title: Real Estate Operations Hub
   jira:issuePanel:
     - key: jira-issue-panel
       resource: main-custom-ui/entry-2
       resolver:
         function: resolver-2
       viewportSize: medium
-      title: Deal Details
+      title: Deal Intelligence
       icon: https://developer.atlassian.com/platform/forge/images/issue-panel-icon.svg
   rovo:agent:
     - key: dealhandoff-agent
-      name: DealHandoff Operations Agent
+      name: Real Estate Operations Agent
       description: >
         Real estate brokerage operations assistant. Find stalled deals,
         pending handoffs, unassigned work, and team workload. Create
         follow-up tasks and assign work with authorization.
       prompt: >
-        You are the DealHandoff Operations Agent for a real estate brokerage.
+        You are the Real Estate Operations Agent for a brokerage office.
         You help operations managers and owners track deal progress, identify
         stalled work, and take authorized actions to move deals forward.
 
@@ -65,7 +65,7 @@ modules:
           title: Deal Stage
           type: string
           required: false
-          description: Optional stage filter (e.g. Legal, Documentation, Closing)
+          description: Optional stage filter
     - key: get-team-workload
       name: Get Team Workload
       function: resolver
