@@ -80,17 +80,12 @@ const DEMO_DEALS = [
 resolver.define('get-stalled-deals', async ({ payload }) => {
   const days = parseInt(payload.days) || 7;
   const stalled = DEMO_DEALS.filter(d => d.daysStalled >= days);
-
   return {
     stalledCount: stalled.length,
     deals: stalled.map(d => ({
-      dealRef: d.id,
-      title: d.title,
-      stage: d.stage,
-      owner: d.owner || 'UNASSIGNED',
-      daysStalled: d.daysStalled,
-      handoffStatus: d.handoffStatus,
-      nextAction: d.nextAction
+      dealRef: d.id, title: d.title, stage: d.stage,
+      owner: d.owner || 'UNASSIGNED', daysStalled: d.daysStalled,
+      handoffStatus: d.handoffStatus, nextAction: d.nextAction
     })),
     threshold: days,
     timestamp: new Date().toISOString(),
@@ -107,20 +102,13 @@ resolver.define('get-pending-handoffs', async ({ payload }) => {
   let pending = DEMO_DEALS.filter(d =>
     d.handoffStatus === 'SENT' || d.handoffStatus === 'AWAITING_ACCEPTANCE'
   );
-  if (stageFilter) {
-    pending = pending.filter(d => d.stage.toLowerCase().includes(stageFilter));
-  }
-
+  if (stageFilter) pending = pending.filter(d => d.stage.toLowerCase().includes(stageFilter));
   return {
     pendingCount: pending.length,
     handoffs: pending.map(d => ({
-      dealRef: d.id,
-      title: d.title,
-      stage: d.stage,
-      team: d.team,
-      handoffStatus: d.handoffStatus,
-      blockers: d.blockers,
-      nextAction: d.nextAction
+      dealRef: d.id, title: d.title, stage: d.stage,
+      team: d.team, handoffStatus: d.handoffStatus,
+      blockers: d.blockers, nextAction: d.nextAction
     })),
     timestamp: new Date().toISOString(),
     dataSource: 'DealHandoff demo data (synthetic brokerage scenario)'
@@ -133,7 +121,6 @@ resolver.define('get-pending-handoffs', async ({ payload }) => {
 resolver.define('get-team-workload', async ({ payload }) => {
   const teamFilter = payload.teamName?.toLowerCase();
   const teamMap = {};
-
   DEMO_DEALS.forEach(d => {
     const team = d.team || 'Unassigned';
     if (!teamMap[team]) teamMap[team] = { active: 0, stalled: 0, atRisk: 0, deals: [] };
@@ -142,17 +129,13 @@ resolver.define('get-team-workload', async ({ payload }) => {
     else teamMap[team].active++;
     teamMap[team].deals.push(d.id);
   });
-
   let workload = Object.entries(teamMap).map(([name, data]) => ({ team: name, ...data }));
-  if (teamFilter) {
-    workload = workload.filter(t => t.team.toLowerCase().includes(teamFilter));
-  }
-
+  if (teamFilter) workload = workload.filter(t => t.team.toLowerCase().includes(teamFilter));
   return {
     teams: workload,
     timestamp: new Date().toISOString(),
     dataSource: 'DealHandoff demo data + illustrative Teamwork Graph relationships',
-    disclaimer: 'Real Teamwork Graph API integration in progress.'
+    disclaimer: 'Real Teamwork Graph API integration available via get-twg-relationships.'
   };
 });
 
@@ -162,26 +145,18 @@ resolver.define('get-team-workload', async ({ payload }) => {
 resolver.define('get-deal-status', async ({ payload }) => {
   const dealRef = payload.dealRef || 'REOOPS-1';
   const deal = DEMO_DEALS.find(d => d.id === dealRef.toUpperCase());
-
   if (!deal) {
     return {
       status: 'NOT_FOUND',
       message: `Deal ${dealRef} not found. Available: ${DEMO_DEALS.map(d => d.id).join(', ')}`
     };
   }
-
   return {
-    dealRef: deal.id,
-    title: deal.title,
-    stage: deal.stage,
-    status: deal.status,
-    owner: deal.owner || 'UNASSIGNED',
-    team: deal.team || 'UNASSIGNED',
-    handoffStatus: deal.handoffStatus,
-    daysStalled: deal.daysStalled,
-    blockers: deal.blockers,
-    nextAction: deal.nextAction,
-    lastActivity: deal.lastActivity,
+    dealRef: deal.id, title: deal.title, stage: deal.stage,
+    status: deal.status, owner: deal.owner || 'UNASSIGNED',
+    team: deal.team || 'UNASSIGNED', handoffStatus: deal.handoffStatus,
+    daysStalled: deal.daysStalled, blockers: deal.blockers,
+    nextAction: deal.nextAction, lastActivity: deal.lastActivity,
     timestamp: new Date().toISOString(),
     dataSource: 'DealHandoff demo data (synthetic brokerage scenario)',
     humanReviewRequired: true
@@ -191,39 +166,78 @@ resolver.define('get-deal-status', async ({ payload }) => {
 // ============================================================
 // ACTION: create-followup-task
 // ============================================================
-resolver.define('create-followup-task', async ({ payload, context }) => {
+resolver.define('create-followup-task', async ({ payload }) => {
   const { dealRef, taskSummary, assignee } = payload;
-
-  if (!dealRef || !taskSummary) {
-    return {
-      status: 'ERROR',
-      message: 'dealRef and taskSummary are required.'
-    };
-  }
-
+  if (!dealRef || !taskSummary) return { status: 'ERROR', message: 'dealRef and taskSummary are required.' };
   const deal = DEMO_DEALS.find(d => d.id === dealRef.toUpperCase());
-  if (!deal) {
-    return { status: 'NOT_FOUND', message: `Deal ${dealRef} not found.` };
-  }
-
+  if (!deal) return { status: 'NOT_FOUND', message: `Deal ${dealRef} not found.` };
   return {
     status: 'DEMO_MODE',
     message: `Follow-up task would be created: "${taskSummary}" for deal ${dealRef}.`,
-    dealRef,
-    taskSummary,
-    assignee: assignee || 'Not specified',
-    stage: deal.stage,
-    timestamp: new Date().toISOString(),
+    dealRef, taskSummary, assignee: assignee || 'Not specified',
+    stage: deal.stage, timestamp: new Date().toISOString(),
     note: 'Demo mode: Real Jira task creation requires write:jira-work scope and user authorization.',
     humanAuthorizationRequired: true
   };
 });
 
 // ============================================================
-// DEFAULT HANDLER — Admin Page
+// TEAMWORK GRAPH — Real API integration
+// ============================================================
+resolver.define('get-twg-relationships', async ({ payload, context }) => {
+  try {
+    const response = await api.asUser().requestTeamworkGraph({
+      query: `
+        query GetTeamMembers {
+          teamMembers(first: 10) {
+            nodes {
+              user { displayName accountId }
+              team { displayName }
+            }
+          }
+        }
+      `
+    });
+    const data = await response.json();
+    if (data.errors) {
+      return {
+        status: 'API_ERROR',
+        message: 'Teamwork Graph returned errors.',
+        errors: data.errors,
+        dataSource: 'Atlassian Teamwork Graph API',
+        disclaimer: 'Teamwork Graph requires organization-level permissions.'
+      };
+    }
+    const members = data?.data?.teamMembers?.nodes || [];
+    return {
+      status: 'OK',
+      teamCount: new Set(members.map(m => m.team?.displayName)).size,
+      memberCount: members.length,
+      relationships: members.map(m => ({
+        user: m.user?.displayName || 'Unknown',
+        team: m.team?.displayName || 'Unknown'
+      })),
+      timestamp: new Date().toISOString(),
+      dataSource: 'Atlassian Teamwork Graph API (live)',
+      disclaimer: 'Results filtered by current user permissions.'
+    };
+  } catch (error) {
+    return {
+      status: 'UNAVAILABLE',
+      message: 'Teamwork Graph API unavailable in this environment.',
+      error: error.message,
+      fallback: 'Using illustrative team data from demo dataset.',
+      dataSource: 'DealHandoff demo data',
+      timestamp: new Date().toISOString()
+    };
+  }
+});
+
+// ============================================================
+// DEFAULT HANDLER
 // ============================================================
 resolver.define('getText', ({ payload, context }) => {
-  return 'DealHandoff Radar — Brokerage Control Center';
+  return 'DealHandoff Radar — Real Estate Operations Hub';
 });
 
 export const handler = resolver.getDefinitions();
