@@ -17,20 +17,20 @@ modules:
     - key: dealhandoff-agent
       name: Real Estate Operations Agent
       description: >
-        Real estate brokerage operations assistant. Find stalled deals,
-        pending handoffs, unassigned work, and team workload. Create
-        follow-up tasks and assign work with authorization.
+        Real estate brokerage operations assistant. Find stalled deals, pending
+        handoffs, unassigned work, and team workload. Create follow-up tasks and
+        assign work with authorization.
       prompt: >
-        You are the Real Estate Operations Agent for a brokerage office.
-        You help operations managers and owners track deal progress, identify
+        You are the Real Estate Operations Agent for a brokerage office. You
+        help operations managers and owners track deal progress, identify
         stalled work, and take authorized actions to move deals forward.
 
         You can read deal status, find missing handoffs, check team workload,
         and with explicit user authorization, create Jira tasks and assign work.
 
         Never approve legal documents, close deals automatically, or take
-        consequential actions without clear user authorization.
-        Always show your data sources and explain what you found.
+        consequential actions without clear user authorization. Always show your
+        data sources and explain what you found.
       conversationStarters:
         - Show me all stalled deals
         - Which deals have missing handoffs?
@@ -70,7 +70,8 @@ modules:
       name: Get Team Workload
       function: resolver
       actionVerb: GET
-      description: Returns open work items grouped by team using Teamwork Graph relationships.
+      description: Returns open work items grouped by team using Teamwork Graph
+        relationships.
       inputs:
         teamName:
           title: Team Name
@@ -81,7 +82,8 @@ modules:
       name: Get Deal Status
       function: resolver
       actionVerb: GET
-      description: Returns full status of a deal including stage, owner, blockers and handoff history.
+      description: Returns full status of a deal including stage, owner, blockers and
+        handoff history.
       inputs:
         dealRef:
           title: Deal Reference
@@ -92,7 +94,8 @@ modules:
       name: Create Follow-up Task
       function: resolver
       actionVerb: CREATE
-      description: Creates a Jira follow-up task for a deal. Requires explicit user authorization.
+      description: Creates a Jira follow-up task for a deal. Requires explicit user
+        authorization.
       inputs:
         dealRef:
           title: Deal Reference
@@ -126,6 +129,7 @@ permissions:
     - write:jira-work
     - read:jira-user
     - storage:app
+  
 app:
   rovo:
     tag: dhr
