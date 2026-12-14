@@ -1,43 +1,110 @@
 import React, { useEffect, useState } from 'react';
-import { events, invoke } from '@forge/bridge';
+import { invoke, view } from '@forge/bridge';
 
-function App() {
-  const [data, setData] = useState(null);
-
-  const handleFetchSuccess = (data) => {
-    setData(data);
-    if (data.length === 0) {
-      throw new Error('No labels returned');
-    }
+function StatusBadge({ status }) {
+  const colors = {
+    STALLED: { bg: '#FF5630', text: 'white' },
+    AT_RISK: { bg: '#FF8B00', text: 'white' },
+    ON_TRACK: { bg: '#36B37E', text: 'white' },
   };
-  const handleFetchError = () => {
-    console.error('Failed to get label');
-  };
-
-  useEffect(() => {
-    const fetchLabels = async () => invoke('fetchLabels');
-    fetchLabels().then(handleFetchSuccess).catch(handleFetchError);
-    const subscribeForIssueChangedEvent = () =>
-      events.on('JIRA_ISSUE_CHANGED', () => {
-        fetchLabels().then(handleFetchSuccess).catch(handleFetchError);
-      });
-    const subscription = subscribeForIssueChangedEvent();
-
-    return () => {
-      subscription.then((subscription) => subscription.unsubscribe());
-    };
-  }, []);
-
-  if (!data) {
-    return <div>Loading...</div>;
-  }
-  const labels = data.map((label) => <div>{label}</div>);
+  const style = colors[status] || { bg: '#6B778C', text: 'white' };
   return (
-    <div>
-      <span>Issue labels:</span>
-      <div>{labels}</div>
-    </div>
+    <span style={{
+      background: style.bg, color: style.text,
+      padding: '2px 8px', borderRadius: '4px',
+      fontSize: '11px', fontWeight: 'bold'
+    }}>
+      {status}
+    </span>
   );
 }
 
-export default App;
+export default function App() {
+  const [deal, setDeal] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [issueKey, setIssueKey] = useState(null);
+
+  useEffect(() => {
+    view.getContext().then(ctx => {
+      const key = ctx?.extension?.issue?.key || 'REOOPS-1';
+      setIssueKey(key);
+      return invoke('get-deal-status', { dealRef: key });
+    }).then(result => {
+      setDeal(result);
+      setLoading(false);
+    }).catch(() => setLoading(false));
+  }, []);
+
+  if (loading) {
+    return <div style={{ padding: '16px', color: '#6B778C' }}>Loading deal intelligence...</div>;
+  }
+
+  if (!deal || deal.status === 'NOT_FOUND') {
+    return (
+      <div style={{ padding: '16px' }}>
+        <p style={{ color: '#6B778C', fontSize: '13px' }}>
+          No deal data found for {issueKey}. This panel works with REOOPS deal issues.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ fontFamily: 'sans-serif', padding: '16px' }}>
+      <div style={{ marginBottom: '16px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+          <strong style={{ color: '#172B4D', fontSize: '15px' }}>Deal Intelligence</strong>
+          <StatusBadge status={deal.status} />
+        </div>
+        <p style={{ color: '#6B778C', fontSize: '12px', margin: '4px 0 0 0' }}>
+          {deal.title}
+        </p>
+      </div>
+
+      <div style={{ background: '#F4F5F7', borderRadius: '6px', padding: '12px', marginBottom: '12px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '13px' }}>
+          <div>
+            <span style={{ color: '#6B778C' }}>Stage: </span>
+            <strong>{deal.stage}</strong>
+          </div>
+          <div>
+            <span style={{ color: '#6B778C' }}>Owner: </span>
+            <strong>{deal.owner}</strong>
+          </div>
+          <div>
+            <span style={{ color: '#6B778C' }}>Team: </span>
+            <strong>{deal.team}</strong>
+          </div>
+          <div>
+            <span style={{ color: '#6B778C' }}>Stalled: </span>
+            <strong style={{ color: deal.daysStalled > 5 ? '#FF5630' : '#36B37E' }}>
+              {deal.daysStalled} days
+            </strong>
+          </div>
+        </div>
+      </div>
+
+      {deal.blockers?.length > 0 && (
+        <div style={{ marginBottom: '12px' }}>
+          <strong style={{ fontSize: '13px', color: '#172B4D' }}>⛔ Blockers</strong>
+          <ul style={{ margin: '6px 0 0 0', paddingLeft: '16px' }}>
+            {deal.blockers.map((b, i) => (
+              <li key={i} style={{ fontSize: '13px', color: '#FF5630', marginBottom: '4px' }}>{b}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div style={{ marginBottom: '12px', background: '#E3FCEF', borderRadius: '6px', padding: '10px' }}>
+        <strong style={{ fontSize: '13px', color: '#006644' }}>→ Next Action</strong>
+        <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#006644' }}>{deal.nextAction}</p>
+      </div>
+
+      <div style={{ fontSize: '11px', color: '#97A0AF', borderTop: '1px solid #DFE1E6', paddingTop: '8px', marginTop: '8px' }}>
+        Handoff: {deal.handoffStatus} · Last activity: {new Date(deal.lastActivity).toLocaleDateString()}
+        <br />
+        <em>Demo data only. All deals and names are fictional.</em>
+      </div>
+    </div>
+  );
+}
