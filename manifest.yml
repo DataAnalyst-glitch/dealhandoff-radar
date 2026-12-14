@@ -4,15 +4,111 @@ modules:
       resource: main-custom-ui/entry
       resolver:
         function: resolver
-      title: Admin page
+      title: Brokerage Control Center
   jira:issuePanel:
     - key: jira-issue-panel
       resource: main-custom-ui/entry-2
       resolver:
         function: resolver-2
       viewportSize: medium
-      title: Issue panel
+      title: Deal Details
       icon: https://developer.atlassian.com/platform/forge/images/issue-panel-icon.svg
+  rovo:agent:
+    - key: dealhandoff-agent
+      name: DealHandoff Operations Agent
+      description: >
+        Real estate brokerage operations assistant. Find stalled deals,
+        pending handoffs, unassigned work, and team workload. Create
+        follow-up tasks and assign work with authorization.
+      prompt: >
+        You are the DealHandoff Operations Agent for a real estate brokerage.
+        You help operations managers and owners track deal progress, identify
+        stalled work, and take authorized actions to move deals forward.
+
+        You can read deal status, find missing handoffs, check team workload,
+        and with explicit user authorization, create Jira tasks and assign work.
+
+        Never approve legal documents, close deals automatically, or take
+        consequential actions without clear user authorization.
+        Always show your data sources and explain what you found.
+      conversationStarters:
+        - Show me all stalled deals
+        - Which deals have missing handoffs?
+        - What is the team workload this week?
+        - Find deals without a site visit scheduled
+        - Which deals are ready to close?
+      actions:
+        - get-stalled-deals
+        - get-pending-handoffs
+        - get-team-workload
+        - get-deal-status
+        - create-followup-task
+  action:
+    - key: get-stalled-deals
+      name: Get Stalled Deals
+      function: resolver
+      actionVerb: GET
+      description: Returns deals that have not progressed in the last 7 days.
+      inputs:
+        days:
+          title: Days Without Progress
+          type: string
+          required: false
+          description: Number of days to consider stalled (default 7)
+    - key: get-pending-handoffs
+      name: Get Pending Handoffs
+      function: resolver
+      actionVerb: GET
+      description: Returns handoffs that are SENT or AWAITING_ACCEPTANCE.
+      inputs:
+        stage:
+          title: Deal Stage
+          type: string
+          required: false
+          description: Optional stage filter (e.g. Legal, Documentation, Closing)
+    - key: get-team-workload
+      name: Get Team Workload
+      function: resolver
+      actionVerb: GET
+      description: Returns open work items grouped by team using Teamwork Graph relationships.
+      inputs:
+        teamName:
+          title: Team Name
+          type: string
+          required: false
+          description: Optional team filter
+    - key: get-deal-status
+      name: Get Deal Status
+      function: resolver
+      actionVerb: GET
+      description: Returns full status of a deal including stage, owner, blockers and handoff history.
+      inputs:
+        dealRef:
+          title: Deal Reference
+          type: string
+          required: true
+          description: The Jira issue key for the deal (e.g. REOOPS-1)
+    - key: create-followup-task
+      name: Create Follow-up Task
+      function: resolver
+      actionVerb: CREATE
+      description: Creates a Jira follow-up task for a deal. Requires explicit user authorization.
+      inputs:
+        dealRef:
+          title: Deal Reference
+          type: string
+          required: true
+          description: The deal to create a follow-up for
+        taskSummary:
+          title: Task Summary
+          type: string
+          required: true
+          description: What needs to be done
+        assignee:
+          title: Assignee Account ID
+          type: string
+          required: false
+          description: Who to assign the task to
   function:
     - key: resolver
       handler: jira-admin-page.handler
@@ -27,7 +123,19 @@ resources:
 permissions:
   scopes:
     - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - storage:app
 app:
+  rovo:
+    tag: dhr
+    description: Real estate brokerage operations copilot with Teamwork Graph intelligence
+    keywords:
+      - real-estate
+      - brokerage
+      - deals
+      - handoff
+      - operations
   runtime:
     name: nodejs24.x
     memoryMB: 256
