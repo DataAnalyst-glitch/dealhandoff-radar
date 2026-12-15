@@ -2,7 +2,7 @@
 
 A Forge app for Jira that helps a real estate brokerage see stalled deals, pending handoffs and team workload. **It reads by default; writes (create task, add comment) only after the user confirms in Rovo; never accepts or closes deals or handoffs. Humans decide.**
 
-> Status (production install verified at app version 3.0.0; version 4.0.0 adds the actions and Jira scopes below):
+> Status: app version 4.0.0 (nine Rovo actions, plus `read:jira-work` and `write:jira-work`) is deployed to production and installed on the dealhandoff site and the one-atlas-zugj demo site. After the 4.0.0 upgrade, the issue panel's Teamwork Graph (live) linked work was re-checked on production; the Control Center was re-checked on development only.
 > - **Verified live:** the Team Workload tab lists Jira work assigned to you from Teamwork Graph (`atlassianUserAssignedJiraWorkItems`), and the issue panel lists linked/blocking work (`jiraWorkItemHierarchy`).
 > - **Not verified with data:** the teams query (accepted, but the test user belongs to no team).
 > - **Rovo agent: unit-tested only, not verified live.**
