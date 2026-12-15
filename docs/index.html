@@ -13,13 +13,13 @@
 </head>
 <body>
   <h1>DealHandoff Radar</h1>
-  <p>A read-only Forge app for Jira that helps a real estate brokerage see stalled deals, pending handoffs and team workload. Humans decide; the app never changes or closes deals or handoffs. Built for Codegeist 2026.</p>
+  <p>A Forge app for Jira that helps a real estate brokerage see stalled deals, pending handoffs and team workload. It reads by default; writes (create task, add comment) only after the user confirms in Rovo; never accepts or closes deals or handoffs. Humans decide. Built for Codegeist 2026.</p>
 
   <h2>What it does</h2>
   <ul>
     <li><strong>Control Center</strong>: Stalled Deals, Pending Handoffs and Team Workload tabs.</li>
     <li><strong>Deal Intelligence</strong> issue panel: open it from the app icon next to "+" in the issue header.</li>
-    <li><strong>Rovo agent</strong> with five read-only actions.</li>
+    <li><strong>Rovo agent</strong> with nine actions: read, analysis (deal risk, handoff bottlenecks) and two writes (create task, add comment) that need your confirmation in Rovo.</li>
     <li>Deals shown are <strong>SAMPLE DATA</strong> (fictional). Items badged "Teamwork Graph (live)" are real data for the signed-in user.</li>
   </ul>
 
@@ -29,7 +29,7 @@
     <tr><td>Assigned work from Teamwork Graph (Team Workload tab)</td><td>Verified live on production (app version 3.0.0)</td></tr>
     <tr><td>Linked and blocking work from Teamwork Graph (issue panel)</td><td>Verified live on production (3.0.0)</td></tr>
     <tr><td>Teams from Teamwork Graph</td><td>Query accepted; returned no data on the test site (test user in no team)</td></tr>
-    <tr><td>Rovo agent and actions</td><td>Unit-tested only; not yet verified live</td></tr>
+    <tr><td>Rovo agent and actions</td><td>Rovo agent: unit-tested only, not verified live</td></tr>
   </table>
 
   <h2>Links</h2>

@@ -2,7 +2,7 @@
 
 All deals shown in the app are **SAMPLE DATA** (fictional). Items labelled **Teamwork Graph (live)** are real data for whoever is signed in.
 
-1. **Install** the app on a Jira Cloud site and accept the requested permissions (read-only Teamwork Graph scopes).
+1. **Install** the app on a Jira Cloud site and accept the requested permissions (read-only Teamwork Graph scopes, plus Jira read and write work, used only for the two confirmed write actions).
 2. Open **Apps > Real Estate Operations Hub** (the Control Center). Sample data loads automatically; there is no import step.
 3. **Stalled Deals** tab: sample deals stalled 5+ days, each with a handoff badge and next action.
 4. **Pending Handoffs** tab: sample handoffs that are SENT or AWAITING_ACCEPTANCE, with blockers.
@@ -16,9 +16,13 @@ All deals shown in the app are **SAMPLE DATA** (fictional). Items labelled **Tea
    - "Show me all stalled deals"
    - "Which deals have missing handoffs?"
    - "What is the team workload this week?" (also calls Teamwork Graph; not yet verified live)
-   - "Draft a follow-up task for REOOPS-1" (returns a draft only; nothing is created)
+   - "How risky is REOOPS-1 and what should we do next?" (analysis; SAMPLE DATA plus Teamwork Graph if available)
+   - "Where are the handoff bottlenecks?" (analysis)
+   - "Show work linked to SCRUM-1" (Teamwork Graph, live)
+   - "Create a follow-up task for REOOPS-1" (WRITE: Rovo shows what it will create and asks you to confirm; it then creates one Task labelled `dealhandoff`, default project SCRUM)
+   - "Add a comment to SCRUM-1: ..." (WRITE: only after you confirm)
 
-The app never edits, assigns or closes anything.
+The app reads by default; writes (create task, add comment) only after the user confirms in Rovo; it never accepts or closes deals or handoffs. It does not transition, edit or delete issues.
 
 ## Verification status
 
@@ -28,4 +32,4 @@ The app never edits, assigns or closes anything.
 | Assigned-work query (Team Workload tab) | verified live on production (3.0.0) |
 | Teams query | accepted; returned no data (test user in no team); not verified with data |
 | Linked-work query (issue panel) | verified live on production (3.0.0) |
-| Rovo agent/actions in the Rovo UI | unit-tested only |
+| Rovo agent (incl. analysis, writes and the confirmation step) | unit-tested only, not verified live |

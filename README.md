@@ -1,11 +1,11 @@
 # DealHandoff Radar
 
-A read-only Forge app for Jira that helps a real estate brokerage see stalled deals, pending handoffs and team workload. **Humans decide; the app never changes or closes deals or handoffs.**
+A Forge app for Jira that helps a real estate brokerage see stalled deals, pending handoffs and team workload. **It reads by default; writes (create task, add comment) only after the user confirms in Rovo; never accepts or closes deals or handoffs. Humans decide.**
 
-> Status (production install, app version 3.0.0):
+> Status (production install verified at app version 3.0.0; version 4.0.0 adds the actions and Jira scopes below):
 > - **Verified live:** the Team Workload tab lists Jira work assigned to you from Teamwork Graph (`atlassianUserAssignedJiraWorkItems`), and the issue panel lists linked/blocking work (`jiraWorkItemHierarchy`).
 > - **Not verified with data:** the teams query (accepted, but the test user belongs to no team).
-> - **Not yet verified live:** the Rovo agent (unit-tested only).
+> - **Rovo agent: unit-tested only, not verified live.**
 
 ## Names used
 
@@ -22,7 +22,10 @@ A read-only Forge app for Jira that helps a real estate brokerage see stalled de
 
 - **Control Center** (Jira admin page): tabs Stalled Deals, Pending Handoffs, Team Workload.
 - **Deal Intelligence** (issue panel): shows the sample deal that matches the issue key, plus linked/blocking work from Teamwork Graph (verified live on production; open it from the app icon next to "+" in the issue header).
-- **Rovo agent** with 5 read-only actions: stalled deals, pending handoffs, team workload, deal status, draft follow-up task.
+- **Rovo agent** with 9 actions (Rovo agent: unit-tested only, not verified live):
+  - **Read:** `get-stalled-deals`, `get-pending-handoffs`, `get-team-workload`, `get-deal-status`, `get-linked-work` (Teamwork Graph `jiraWorkItemHierarchy` for a Jira issue key).
+  - **Analysis (read-only, deterministic, no outside calls):** `analyze-deal-risk` (LOW/MEDIUM/HIGH with reasons and a suggested next step), `analyze-handoff-bottlenecks` (which team and stage hold the most stalled or pending items, plus your live assigned work by status).
+  - **Write (only after you confirm in Rovo):** `create-follow-up-task` (`actionVerb: CREATE`; one Jira Task, default project SCRUM, label `dealhandoff`) and `add-handoff-comment` (`actionVerb: UPDATE`; one comment on an issue). Both run as you, so Jira enforces your permissions.
 
 Data is labelled in the UI:
 - `SAMPLE DATA`: five fictional deals in `src/lib/sample-data.js`. Nothing is read from or written to Jira for these.
@@ -47,8 +50,9 @@ Queries are in `src/lib/twg.js`. See `docs/devpost.md` for what was verified and
 
 ## Safety
 
-- All 5 Rovo actions use `actionVerb: GET`. `create-followup-task` only returns a draft.
-- No write scopes. Scopes are only the three TWG read scopes above.
+- 7 actions use `actionVerb: GET` (read or analysis). Only `create-follow-up-task` (CREATE) and `add-handoff-comment` (UPDATE) change Jira, and Rovo asks you to confirm first; the agent prompt also requires it.
+- No transitions, deletes, edits to existing fields, or accepting/closing deals or handoffs.
+- Scopes: the three Teamwork Graph read scopes plus `read:jira-work` (look up an issue id) and `write:jira-work` (create one Task, add one comment).
 - No egress, no storage.
 
 ## Development
