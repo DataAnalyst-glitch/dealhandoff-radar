@@ -20,9 +20,13 @@ Calls run as the signed-in user (`api.asUser().requestTeamworkGraph`). Scopes: `
 - `SCRUM-1: Task 1 [To Do]`
 - `SCRUM-2: Task 2 [In Progress]`
 
+**Also verified live (development site, version 4.3.0):** the query `dealhandoff_linkedWork` calls `jiraWorkItemHierarchy(id: $workItemAri, kinds: [BLOCKS, BLOCKED_BY, LINKED], first: 25)`. On the issue `SCRUM-1`, the Deal Intelligence panel's "Linked and blocking work" box, badged "Teamwork Graph (live)", listed:
+
+- `SCRUM-2: Task 2 [In Progress]`
+
 **Limitations (stated plainly):**
 - The teams query (`dealhandoff_userTeams`, field `atlassianUserInTeams`) was accepted but returned an empty list on the test site because the test user belongs to no team, so it is NOT verified with data.
-- The linked-work query (`dealhandoff_linkedWork`, field `jiraWorkItemHierarchy`, used by the issue panel) and the Rovo agent have NOT yet been verified live.
+- The Rovo agent has NOT yet been verified live (unit-tested only).
 
 Other queries in `src/lib/twg.js`:
 - `dealhandoff_userTeams`: `atlassianUserInTeams(userId: $userId, first: 25)` selecting `... on AtlassianTeam { id displayName }`.
@@ -41,4 +45,4 @@ Teamwork Graph calls only run as the user, scopes are per object type, and schem
 Replace sample deals with deals read from Jira issues, extend Teamwork Graph use to teams linked to a project, and move the views to UI Kit.
 
 ## Testing instructions
-Follow `docs/JUDGE_GUIDE.md`. Install on a Jira Cloud site, assign a Jira issue to yourself, open Apps > Real Estate Operations Hub > Team Workload and look for it in the "Teamwork Graph (live)" box. The issue panel's linked-work box and the Rovo agent are not yet verified live; Rovo behaviour is unit-tested only.
+Follow `docs/JUDGE_GUIDE.md`. Install on a Jira Cloud site, assign a Jira issue to yourself, open Apps > Real Estate Operations Hub > Team Workload and look for it in the "Teamwork Graph (live)" box. Then open any issue, click the app icon next to "+" in the issue header and choose Deal Intelligence to see linked/blocking work from Teamwork Graph. Rovo behaviour is unit-tested only and not yet verified live.

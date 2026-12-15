@@ -11,7 +11,7 @@ All deals shown in the app are **SAMPLE DATA** (fictional). Items labelled **Tea
    - Top box, **Teamwork Graph (live)**: Jira work assigned to you, e.g. `SCRUM-1: Task 1 [To Do]`. This was verified on the development site. If a call fails the box is labelled **Teamwork Graph (error)** and shows the error text.
    - The same box also lists your teams. This query is accepted but was only seen returning an empty list (the test user had no team), so you will see data there only if you belong to an Atlassian team.
    - Below, **SAMPLE DATA**: deal counts per sample team.
-6. **Issue panel**: open any Jira issue and find **Deal Intelligence**. For issues keyed `REOOPS-1` to `REOOPS-5` it shows the sample deal. For every issue it also has a linked/blocking work box from Teamwork Graph. This part is **not yet verified live**; it shows either results or a visible error.
+6. **Issue panel**: open any Jira issue, click the **app icon next to "+" in the issue header** (the Apps menu) and choose **Deal Intelligence**. Panels are hidden until opened. For issues keyed `REOOPS-1` to `REOOPS-5` it shows the sample deal. For every issue it also has a "Linked and blocking work" box from Teamwork Graph, e.g. `SCRUM-2: Task 2 [In Progress]` on an issue that `SCRUM-2` blocks. This was verified on the development site. If a call fails the badge reads **Teamwork Graph (error)** with the error text. To see it, link two issues first (for example, make one block the other).
 7. **Rovo**: open the **Real Estate Operations Agent** and try:
    - "Show me all stalled deals"
    - "Which deals have missing handoffs?"
@@ -27,5 +27,5 @@ The app never edits, assigns or closes anything.
 | Unit tests (`npm test`) | passing |
 | Assigned-work query on a live site (Team Workload tab) | verified live on the development site (4.2.0) |
 | Teams query | accepted; returned no data (test user in no team); not verified with data |
-| Linked-work query (issue panel) | not yet verified live |
+| Linked-work query (issue panel) | verified live on the development site (4.3.0) |
 | Rovo agent/actions in the Rovo UI | unit-tested only |
