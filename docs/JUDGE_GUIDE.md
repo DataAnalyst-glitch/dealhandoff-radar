@@ -1,5 +1,7 @@
 # Judge guide (one path)
 
+Demo video: https://youtu.be/_VbN7mEWnM4
+
 All deals shown in the app are **SAMPLE DATA** (fictional). Items labelled **Teamwork Graph (live)** are real data for whoever is signed in.
 
 1. **Install** the app on a Jira Cloud site and accept the requested permissions (read-only Teamwork Graph scopes, plus Jira read and write work, used only for the two confirmed write actions).

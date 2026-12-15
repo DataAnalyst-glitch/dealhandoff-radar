@@ -1,5 +1,7 @@
 # Devpost text: DealHandoff Radar
 
+Demo video: https://youtu.be/_VbN7mEWnM4
+
 Category: Apps for Specialized Industries. Bonus: Best Teamwork Graph.
 Everything below is limited to what is implemented. Anything not yet verified live is stated as such.
 
@@ -8,6 +10,9 @@ Brokerage deals pass between teams (sales, documentation, legal, closing). Hando
 
 ## What it does
 A Jira app: a Control Center (Stalled Deals, Pending Handoffs, Team Workload), a Deal Intelligence issue panel, and a Rovo agent with 9 actions covering read, analysis (deal risk, handoff bottlenecks) and write. Sample deals are fictional and labelled SAMPLE DATA. Teamwork Graph data is labelled "Teamwork Graph (live)" when the call succeeds, or "Teamwork Graph (error)" when it fails. It reads by default; writes (create task, add comment) only after the user confirms in Rovo; never accepts or closes deals or handoffs. Humans decide.
+
+## Why it matters
+A fictional example, using the app's SAMPLE DATA: deal REOOPS-1 (Plot 42, Whitefield) has sat in Legal Verification for 7 days. Its handoff to legal was sent but never accepted, and KYC documents are still missing. Nobody is told, so nobody follows up. DealHandoff Radar puts that deal at the top of the stalled list, shows the pending handoff and its blockers, scores the risk with the reasons listed, and suggests the next step. With the user's confirmation in Rovo it can then create a follow-up Jira task or add a comment. People still decide everything. This is an illustration, not a measurement: we make no claim about time or money saved.
 
 ## How we built it
 Atlassian Forge (Custom UI for the two views, resolvers, Rovo agent and actions) on Jira Cloud. Teamwork Graph is called with `api.asUser().requestTeamworkGraph` and three read-only graph scopes, plus `read:jira-work` and `write:jira-work` for the two confirmed writes (create one Task, add one comment, both as the user). Unit tests use the Node test runner.
