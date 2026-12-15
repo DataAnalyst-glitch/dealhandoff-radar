@@ -11,8 +11,12 @@ Brokerage deals pass between teams (sales, documentation, legal, closing). Hando
 ## What it does
 A Jira app: a Control Center (Stalled Deals, Pending Handoffs, Team Workload), a Deal Intelligence issue panel, and a Rovo agent with 9 actions covering read, analysis (deal risk, handoff bottlenecks) and write. Sample deals are fictional and labelled SAMPLE DATA. Teamwork Graph data is labelled "Teamwork Graph (live)" when the call succeeds, or "Teamwork Graph (error)" when it fails. It reads by default; writes (create task, add comment) only after the user confirms in Rovo; never accepts or closes deals or handoffs. Humans decide.
 
-## Why it matters
-A fictional example, using the app's SAMPLE DATA: deal REOOPS-1 (Plot 42, Whitefield) has sat in Legal Verification for 7 days. Its handoff to legal was sent but never accepted, and KYC documents are still missing. Nobody is told, so nobody follows up. DealHandoff Radar puts that deal at the top of the stalled list, shows the pending handoff and its blockers, scores the risk with the reasons listed, and suggests the next step. With the user's confirmation in Rovo it can then create a follow-up Jira task or add a comment. People still decide everything. This is an illustration, not a measurement: we make no claim about time or money saved.
+## Why it matters (impact)
+A brokerage deal rarely fails in one big moment. It slips in small gaps: Sales marks a buyer ready, Documentation waits for a file nobody knows is missing, Legal never accepts the handoff, and the closing date moves. In a team of a dozen people running many deals at once, nobody sees the quiet one until the client calls.
+
+Example (fictional sample data): a handoff to Legal is sent on Monday and never accepted. By Thursday the deal has no owner action, the workload view shows Legal already overloaded, and the closing slips a week. DealHandoff Radar surfaces this on day one: the Stalled Deals view lists it, Team Workload shows who is overloaded, and the Rovo agent explains the bottleneck and proposes a follow-up task. A human confirms before anything is written.
+
+Who it helps: brokerage coordinators and team leads who today track handoffs across chats and spreadsheets. What changes: missed handoffs become visible early, and a follow-up takes one confirmation instead of hunting for context. We make no claim about measured time or revenue saved; all deals shown are sample data.
 
 ## How we built it
 Atlassian Forge (Custom UI for the two views, resolvers, Rovo agent and actions) on Jira Cloud. Teamwork Graph is called with `api.asUser().requestTeamworkGraph` and three read-only graph scopes, plus `read:jira-work` and `write:jira-work` for the two confirmed writes (create one Task, add one comment, both as the user). Unit tests use the Node test runner.
