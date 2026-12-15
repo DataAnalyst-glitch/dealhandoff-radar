@@ -39,13 +39,17 @@ function HandoffBadge({ status }) {
 }
 
 // Small pill that says where a block of data comes from.
-function SourceTag({ live }) {
+// `twgLabel` is the label sent by the backend: 'Teamwork Graph (live)' only
+// when the calls succeeded, otherwise 'Teamwork Graph (error)'.
+function SourceTag({ twgLabel }) {
+  const isError = twgLabel && twgLabel.includes('error');
+  const bg = !twgLabel ? '#6B778C' : isError ? '#BF2600' : '#00875A';
   return (
     <span style={{
-      background: live ? '#00875A' : '#6B778C', color: 'white',
+      background: bg, color: 'white',
       padding: '2px 8px', borderRadius: '10px', fontSize: '10px', fontWeight: 'bold'
     }}>
-      {live ? 'Teamwork Graph (live)' : 'SAMPLE DATA'}
+      {twgLabel || 'SAMPLE DATA'}
     </span>
   );
 }
@@ -224,12 +228,13 @@ export default function App() {
       {activeTab === 'workload' && (
         <div>
           <div style={{
-            background: '#E3FCEF', border: '1px solid #00875A',
+            background: twg && twg.status === 'OK' ? '#E3FCEF' : '#FFEBE6',
+            border: `1px solid ${twg && twg.status === 'OK' ? '#00875A' : '#BF2600'}`,
             borderRadius: '6px', padding: '16px', marginBottom: '20px'
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
               <strong>Your teams and assigned work</strong>
-              <SourceTag live />
+              <SourceTag twgLabel={twg ? twg.dataLabel : 'Teamwork Graph (error)'} />
             </div>
             {!twg ? (
               <p style={{ fontSize: '12px' }}>No Teamwork Graph response.</p>
@@ -239,7 +244,7 @@ export default function App() {
               <>
                 <TwgList title="Teams you belong to" part={twg.teams} render={(t) => t.name} />
                 <TwgList title="Jira work assigned to you" part={twg.assignedWork}
-                  render={(w) => `${w.title} [${w.status}]`} />
+                  render={(w) => `${w.key ? w.key + ': ' : ''}${w.title} [${w.status}]`} />
                 <p style={{ fontSize: '11px', color: '#6B778C', margin: 0 }}>{twg.note}</p>
               </>
             )}

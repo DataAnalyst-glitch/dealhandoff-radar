@@ -49,8 +49,11 @@ export default function App() {
   const linkedBlock = (
     <div style={{ background: '#E3FCEF', border: '1px solid #00875A', borderRadius: '6px', padding: '10px', marginTop: '12px' }}>
       <strong style={{ fontSize: '13px' }}>Linked and blocking work </strong>
-      <span style={{ background: '#00875A', color: 'white', padding: '1px 6px', borderRadius: '8px', fontSize: '10px' }}>
-        Teamwork Graph (live)
+      <span style={{
+        background: linked && linked.status === 'OK' ? '#00875A' : '#BF2600',
+        color: 'white', padding: '1px 6px', borderRadius: '8px', fontSize: '10px'
+      }}>
+        {linked && linked.status === 'OK' ? 'Teamwork Graph (live)' : 'Teamwork Graph (error)'}
       </span>
       {!linked ? null : linked.status !== 'OK' ? (
         <div style={{ color: '#BF2600', fontSize: '12px', marginTop: '4px' }}>
@@ -61,7 +64,7 @@ export default function App() {
         <div style={{ color: '#6B778C', fontSize: '12px', marginTop: '4px' }}>No linked work returned.</div>
       ) : (
         <ul style={{ margin: '4px 0 0 0', paddingLeft: '16px', fontSize: '13px' }}>
-          {linked.items.map((w) => <li key={w.id}>{w.title} [{w.status}]</li>)}
+          {linked.items.map((w) => <li key={w.id}>{w.key ? w.key + ': ' : ''}{w.title} [{w.status}]</li>)}
         </ul>
       )}
     </div>

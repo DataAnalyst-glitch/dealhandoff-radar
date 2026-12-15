@@ -11,18 +11,27 @@
 // ============================================================
 
 export const TWG_LIVE_LABEL = 'Teamwork Graph (live)';
+// Used when a Teamwork Graph call failed, so a failure is never labelled "live".
+export const TWG_ERROR_LABEL = 'Teamwork Graph (error)';
+
+// Teamwork Graph REQUIRES every query to have an operation name shaped
+// `company_operation` (company >= 3 chars, operation >= 4 chars, max 100).
+// Ours all start with `dealhandoff_`.
+//
+// JiraWorkItem fields come from the TWG object-type docs (key, summary,
+// status { name }); `title` does NOT exist on JiraWorkItem.
 
 // Scopes required (declared in manifest.yml):
 //   read:graph:issue:jira, read:graph:user:atlassian, read:graph:team:atlassian
 
 // Work items assigned to a user. Curated root field; `first` is capped at 25.
 export const ASSIGNED_WORK_QUERY = `
-  query DealHandoffAssignedWork($userId: ID!) {
+  query dealhandoff_assignedWork($userId: ID!) {
     atlassianUserAssignedJiraWorkItems(userId: $userId, first: 25) {
       edges {
         node {
           __typename
-          ... on JiraWorkItem { id title status { name } }
+          ... on JiraWorkItem { id key summary status { name } }
         }
       }
       pageInfo { hasNextPage }
@@ -32,7 +41,7 @@ export const ASSIGNED_WORK_QUERY = `
 
 // Teams a user belongs to.
 export const USER_TEAMS_QUERY = `
-  query DealHandoffUserTeams($userId: ID!) {
+  query dealhandoff_userTeams($userId: ID!) {
     atlassianUserInTeams(userId: $userId, first: 25) {
       edges {
         node {
@@ -47,12 +56,12 @@ export const USER_TEAMS_QUERY = `
 
 // Work linked to / blocking / blocked by one Jira work item.
 export const LINKED_WORK_QUERY = `
-  query DealHandoffLinkedWork($workItemAri: ID!) {
+  query dealhandoff_linkedWork($workItemAri: ID!) {
     jiraWorkItemHierarchy(id: $workItemAri, kinds: [BLOCKS, BLOCKED_BY, LINKED], first: 25) {
       edges {
         node {
           __typename
-          ... on JiraWorkItem { id title status { name } }
+          ... on JiraWorkItem { id key summary status { name } }
         }
       }
       pageInfo { hasNextPage }
@@ -133,7 +142,12 @@ function summariseErrors(errors) {
 export function toWorkItems(nodes) {
   return nodes
     .filter((n) => n.__typename === 'JiraWorkItem')
-    .map((n) => ({ id: n.id, title: n.title, status: n.status?.name || 'Unknown' }));
+    .map((n) => ({
+      id: n.id,
+      key: n.key || null,
+      title: n.summary || n.key || 'Untitled',
+      status: n.status?.name || 'Unknown'
+    }));
 }
 
 export function toTeams(nodes) {
@@ -146,15 +160,16 @@ export function toTeams(nodes) {
 export async function fetchMyWorkload(requestTwg, accountId) {
   const userId = buildUserAri(accountId);
   if (!userId) {
-    return { dataLabel: TWG_LIVE_LABEL, status: 'ERROR', error: 'No signed-in user (accountId) in context.' };
+    return { dataLabel: TWG_ERROR_LABEL, status: 'ERROR', error: 'No signed-in user (accountId) in context.' };
   }
   const [teams, work] = await Promise.all([
     runTwgQuery(requestTwg, USER_TEAMS_QUERY, { userId }, 'atlassianUserInTeams'),
     runTwgQuery(requestTwg, ASSIGNED_WORK_QUERY, { userId }, 'atlassianUserAssignedJiraWorkItems')
   ]);
+  const allOk = teams.status === 'OK' && work.status === 'OK';
   return {
-    dataLabel: TWG_LIVE_LABEL,
-    status: teams.status === 'OK' && work.status === 'OK' ? 'OK' : 'ERROR',
+    dataLabel: allOk ? TWG_LIVE_LABEL : TWG_ERROR_LABEL,
+    status: allOk ? 'OK' : 'ERROR',
     teams: teams.status === 'OK' ? { status: 'OK', items: toTeams(teams.nodes), hasMore: teams.hasMore } : teams,
     assignedWork:
       work.status === 'OK' ? { status: 'OK', items: toWorkItems(work.nodes), hasMore: work.hasMore } : work,
@@ -168,10 +183,10 @@ export async function fetchMyWorkload(requestTwg, accountId) {
 export async function fetchLinkedWork(requestTwg, cloudId, issueId) {
   const workItemAri = buildIssueAri(cloudId, issueId);
   if (!workItemAri) {
-    return { dataLabel: TWG_LIVE_LABEL, status: 'ERROR', error: 'No Jira issue (cloudId/issueId) in context.' };
+    return { dataLabel: TWG_ERROR_LABEL, status: 'ERROR', error: 'No Jira issue (cloudId/issueId) in context.' };
   }
   const result = await runTwgQuery(requestTwg, LINKED_WORK_QUERY, { workItemAri }, 'jiraWorkItemHierarchy');
-  if (result.status !== 'OK') return { dataLabel: TWG_LIVE_LABEL, ...result };
+  if (result.status !== 'OK') return { dataLabel: TWG_ERROR_LABEL, ...result };
   return {
     dataLabel: TWG_LIVE_LABEL,
     status: 'OK',
