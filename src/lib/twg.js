@@ -54,10 +54,13 @@ export const USER_TEAMS_QUERY = `
   }
 `;
 
-// Work linked to / blocking / blocked by one Jira work item.
+// Work related to one Jira work item (linked, blocking, blocked by, and also
+// parent/child). We deliberately pass NO `kinds` filter: a multi-value filter
+// (`kinds: [BLOCKS, BLOCKED_BY, LINKED]`) failed on one site with
+// "In evaluation not implemented yet". Unfiltered is the simplest supported shape.
 export const LINKED_WORK_QUERY = `
   query dealhandoff_linkedWork($workItemAri: ID!) {
-    jiraWorkItemHierarchy(id: $workItemAri, kinds: [BLOCKS, BLOCKED_BY, LINKED], first: 25) {
+    jiraWorkItemHierarchy(id: $workItemAri, first: 25) {
       edges {
         node {
           __typename

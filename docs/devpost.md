@@ -20,7 +20,7 @@ Calls run as the signed-in user (`api.asUser().requestTeamworkGraph`). Scopes: `
 - `SCRUM-1: Task 1 [To Do]`
 - `SCRUM-2: Task 2 [In Progress]`
 
-**Also verified live (development site, then production 3.0.0):** the query `dealhandoff_linkedWork` calls `jiraWorkItemHierarchy(id: $workItemAri, kinds: [BLOCKS, BLOCKED_BY, LINKED], first: 25)`. On the issue `SCRUM-1`, the Deal Intelligence panel's "Linked and blocking work" box, badged "Teamwork Graph (live)", listed:
+**Also verified live (development site, then production 3.0.0):** the query `dealhandoff_linkedWork` calls `jiraWorkItemHierarchy` (originally with `kinds: [BLOCKS, BLOCKED_BY, LINKED]`, now unfiltered). On the issue `SCRUM-1`, the Deal Intelligence panel's "Linked and blocking work" box, badged "Teamwork Graph (live)", listed:
 
 - `SCRUM-2: Task 2 [In Progress]`
 
@@ -30,7 +30,7 @@ Calls run as the signed-in user (`api.asUser().requestTeamworkGraph`). Scopes: `
 
 Other queries in `src/lib/twg.js`:
 - `dealhandoff_userTeams`: `atlassianUserInTeams(userId: $userId, first: 25)` selecting `... on AtlassianTeam { id displayName }`.
-- `dealhandoff_linkedWork`: `jiraWorkItemHierarchy(id: $workItemAri, kinds: [BLOCKS, BLOCKED_BY, LINKED], first: 25)` selecting the same work item fields.
+- `dealhandoff_linkedWork`: `jiraWorkItemHierarchy(id: $workItemAri, first: 25)` (no `kinds` filter after the demo-site failure; the earlier filtered form was verified live, then failed on another site) selecting the same work item fields.
 
 ## Challenges
 Teamwork Graph is a Preview API with per-object-type scopes where a missing scope can silently return empty lists, so the UI shows errors and an explicit note that empty can mean "no data or scope not granted". Rovo actions need plain `(payload, context)` handlers rather than a resolver.

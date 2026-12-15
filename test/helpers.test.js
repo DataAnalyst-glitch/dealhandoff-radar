@@ -107,3 +107,9 @@ test('every TWG query has a valid operation name and only documented JiraWorkIte
   }
   assert.match(ASSIGNED_WORK_QUERY, /key summary status/);
 });
+
+test('linked-work query has no multi-value `kinds` filter (it failed live with "In evaluation not implemented yet")', async () => {
+  const { LINKED_WORK_QUERY } = await import('../src/lib/twg.js');
+  assert.ok(!/kinds\s*:/.test(LINKED_WORK_QUERY), 'no kinds filter');
+  assert.match(LINKED_WORK_QUERY, /jiraWorkItemHierarchy\(id: \$workItemAri, first: 25\)/);
+});
