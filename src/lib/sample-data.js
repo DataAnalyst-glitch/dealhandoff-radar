@@ -171,27 +171,3 @@ export function getDealStatus(dealRef) {
     humanReviewRequired: true
   });
 }
-
-// DRAFT ONLY. The app never creates Jira issues or edits deals: this returns
-// text a human can copy into Jira themselves.
-export function draftFollowupTask({ dealRef, taskSummary, assignee } = {}) {
-  if (!dealRef || !taskSummary) {
-    return { status: 'ERROR', message: 'dealRef and taskSummary are required.' };
-  }
-  const deal = findDeal(dealRef);
-  if (!deal) {
-    return labelled({ status: 'NOT_FOUND', message: `No sample deal matches "${dealRef}".` });
-  }
-  return labelled({
-    status: 'DRAFT_ONLY',
-    message:
-      'Nothing was created in Jira. This is a draft for a human to review and create manually.',
-    draft: {
-      dealRef: deal.id,
-      stage: deal.stage,
-      summary: String(taskSummary),
-      suggestedAssignee: assignee || 'Not specified'
-    },
-    humanAuthorizationRequired: true
-  });
-}

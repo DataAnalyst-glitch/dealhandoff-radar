@@ -42,7 +42,7 @@ for (const [file, calls] of Object.entries(resolverCalls)) {
 
 test('every Rovo action handler named in the manifest is a function', async () => {
   const actions = handlers.filter((h) => h.file === 'actions');
-  assert.equal(actions.length, 5);
+  assert.equal(actions.length, 9);
   const mod = await import('../src/actions.js');
   for (const { name } of actions) assert.equal(typeof mod[name], 'function', name);
   // Sample payload through the real entry point (TWG call fails offline; it must

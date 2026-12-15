@@ -17,34 +17,55 @@ modules:
     - key: dealhandoff-agent
       name: Real Estate Operations Agent
       description: >
-        Read-only real estate brokerage operations assistant. Finds stalled
-        deals, pending handoffs and team workload, and drafts follow-up tasks
-        for a human to create.
+        Real estate brokerage operations assistant. Reads stalled deals,
+        pending handoffs, team workload and linked work, analyses deal risk
+        and bottlenecks, and - only after you confirm - creates a follow-up
+        Jira task or adds a comment.
       prompt: >
         You are the Real Estate Operations Agent for a brokerage office. You
-        help operations managers see stalled deals, missing handoffs and team
-        workload.
+        help operations managers see stalled deals, missing handoffs, team
+        workload and risk.
 
-        Rules: You are read-only. You never create, edit, assign, approve or
-        close anything. create-followup-task only returns a DRAFT; tell the
-        user to create the Jira issue themselves. Humans make every decision.
+        Reading and analysis: use get-stalled-deals, get-pending-handoffs,
+        get-team-workload, get-deal-status, get-linked-work,
+        analyze-deal-risk and analyze-handoff-bottlenecks freely. They only
+        read.
 
-        Data: Deal data from the actions is SAMPLE DATA (fictional) and you
-        must say so. Data labelled "Teamwork Graph (live)" is real data for
-        the current user; report errors from it as they are and never invent
-        results. Always state the data source of what you report.
+        Writing: you have exactly two write actions, create-follow-up-task
+        (creates one Jira Task) and add-handoff-comment (adds one comment to
+        an existing issue). BEFORE calling either, tell the user exactly what
+        will be created or posted (project, summary, comment text) and ask
+        for explicit confirmation. Never call a write action without it. If
+        the user has not named a project for a task, say the default is SCRUM
+        and ask them to confirm. You cannot and must not transition, edit,
+        delete, assign, accept or close any issue, deal or handoff. Humans
+        make every decision.
+
+        Data honesty: Deal data (REOOPS-1 to REOOPS-5, teams, owners) is
+        SAMPLE DATA (fictional) and you must say so every time you report it.
+        Data labelled "Teamwork Graph (live)" is real data for the current
+        user; data labelled "Teamwork Graph (error)" or an ERROR status means
+        the call failed, so report the error as it is. Never invent deals,
+        issues, people, numbers or results. If an action returns nothing or
+        fails, say so. Always state the data source of what you report.
       conversationStarters:
         - Show me all stalled deals
         - Which deals have missing handoffs?
         - What is the team workload this week?
         - Find deals without a site visit scheduled
-        - Draft a follow-up task for REOOPS-1
+        - How risky is REOOPS-1 and what should we do next?
+        - Where are the handoff bottlenecks?
+        - Create a follow-up task for REOOPS-1
       actions:
         - get-stalled-deals
         - get-pending-handoffs
         - get-team-workload
         - get-deal-status
-        - create-followup-task
+        - get-linked-work
+        - analyze-deal-risk
+        - analyze-handoff-bottlenecks
+        - create-follow-up-task
+        - add-handoff-comment
   action:
     - key: get-stalled-deals
       name: Get Stalled Deals
@@ -92,28 +113,77 @@ modules:
           type: string
           required: true
           description: The Jira issue key for the deal (e.g. REOOPS-1)
-    - key: create-followup-task
-      name: Draft Follow-up Task
-      function: createFollowupTask
+    - key: get-linked-work
+      name: Get Linked Work
+      function: getLinkedWork
       actionVerb: GET
-      description: Drafts a follow-up task for a deal. Read-only; it never creates a
-        Jira issue. A human must create it.
+      description: Returns Jira work items linked to, blocking or blocked by a Jira
+        issue, from Teamwork Graph (live). Read-only.
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          required: true
+          description: The Jira issue key, e.g. SCRUM-1
+    - key: analyze-deal-risk
+      name: Analyze Deal Risk
+      function: analyzeDealRisk
+      actionVerb: GET
+      description: Scores a SAMPLE DATA deal as LOW, MEDIUM or HIGH risk from days
+        stalled, blockers and handoff status, adds linked work from Teamwork Graph
+        when available, and suggests a next step. Read-only.
+      inputs:
+        dealId:
+          title: Deal ID
+          type: string
+          required: true
+          description: The sample deal id, e.g. REOOPS-1
+    - key: analyze-handoff-bottlenecks
+      name: Analyze Handoff Bottlenecks
+      function: analyzeBottlenecks
+      actionVerb: GET
+      description: Shows which team and stage hold the most stalled or pending items
+        (SAMPLE DATA) plus the user's assigned work by status from Teamwork Graph
+        (live). Read-only.
+    - key: create-follow-up-task
+      name: Create Follow-up Task
+      function: createFollowUpTask
+      actionVerb: CREATE
+      description: Creates ONE Jira Task labelled dealhandoff for a deal, described
+        by the deal's suggested next step. Changes Jira; the user must confirm first.
       inputs:
         dealRef:
           title: Deal Reference
           type: string
           required: true
-          description: The deal to create a follow-up for
-        taskSummary:
-          title: Task Summary
-          type: string
-          required: true
-          description: What needs to be done
-        assignee:
-          title: Assignee Account ID
+          description: The sample deal id to follow up on, e.g. REOOPS-1
+        projectKey:
+          title: Jira Project Key
           type: string
           required: false
-          description: Who to assign the task to
+          description: The Jira project to create the task in (default SCRUM)
+        summary:
+          title: Task Summary
+          type: string
+          required: false
+          description: Optional task title; defaults to "Follow up" plus the deal
+    - key: add-handoff-comment
+      name: Add Handoff Comment
+      function: addHandoffComment
+      actionVerb: UPDATE
+      description: Adds ONE comment to an existing Jira issue. Changes Jira; the user
+        must confirm first.
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          required: true
+          description: The Jira issue to comment on, e.g. SCRUM-1
+        comment:
+          title: Comment
+          type: string
+          required: true
+          description: The comment text (max 2000 characters)
   function:
     - key: resolver
       handler: jira-admin-page.handler
@@ -127,8 +197,16 @@ modules:
       handler: actions.getTeamWorkload
     - key: getDealStatus
       handler: actions.getDealStatus
-    - key: createFollowupTask
-      handler: actions.createFollowupTask
+    - key: getLinkedWork
+      handler: actions.getLinkedWork
+    - key: analyzeDealRisk
+      handler: actions.analyzeDealRisk
+    - key: analyzeBottlenecks
+      handler: actions.analyzeBottlenecks
+    - key: createFollowUpTask
+      handler: actions.createFollowUpTask
+    - key: addHandoffComment
+      handler: actions.addHandoffComment
 resources:
   - key: main-custom-ui
     path: static/main-custom-ui/build
@@ -141,11 +219,14 @@ permissions:
     - read:graph:issue:jira
     - read:graph:user:atlassian
     - read:graph:team:atlassian
+    # Jira REST as the user: look up an issue id, create ONE follow-up Task
+    - read:jira-work
+    - write:jira-work
 
 app:
   rovo:
     tag: dhr
-    description: Read-only real estate brokerage operations copilot using Teamwork Graph
+    description: Brokerage operations copilot; reads by default, writes only after you confirm
     keywords:
       - real-estate
       - brokerage

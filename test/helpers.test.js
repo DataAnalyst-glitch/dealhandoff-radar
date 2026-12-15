@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   getStalledDeals, getPendingHandoffs, getSampleTeamWorkload,
-  getDealStatus, draftFollowupTask, SAMPLE_LABEL
+  getDealStatus, SAMPLE_LABEL
 } from '../src/lib/sample-data.js';
 import {
   buildUserAri, buildIssueAri, extractNodes, runTwgQuery,
@@ -34,13 +34,6 @@ test('getPendingHandoffs returns only SENT / AWAITING_ACCEPTANCE and filters by 
 test('getDealStatus finds deals case-insensitively and reports unknown ones', () => {
   assert.equal(getDealStatus('reoops-3').stage, 'Site Visit');
   assert.equal(getDealStatus('NOPE-1').status, 'NOT_FOUND');
-});
-
-test('draftFollowupTask only drafts, never claims to create', () => {
-  const r = draftFollowupTask({ dealRef: 'REOOPS-1', taskSummary: 'Call buyer' });
-  assert.equal(r.status, 'DRAFT_ONLY');
-  assert.equal(r.humanAuthorizationRequired, true);
-  assert.equal(draftFollowupTask({}).status, 'ERROR');
 });
 
 test('ARI builders', () => {
