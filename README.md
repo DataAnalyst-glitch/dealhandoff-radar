@@ -1,5 +1,9 @@
 # DealHandoff Radar
 
+**Demo video:** https://youtu.be/_VbN7mEWnM4
+
+License: [MIT](LICENSE)
+
 A Forge app for Jira that helps a real estate brokerage see stalled deals, pending handoffs and team workload. **It reads by default; writes (create task, add comment) only after the user confirms in Rovo; never accepts or closes deals or handoffs. Humans decide.**
 
 > Status: production app version 4.2.0 (nine Rovo actions, plus `read:jira-work` and `write:jira-work`), installed on the dealhandoff site and the one-atlas-zugj Forge demo site.
