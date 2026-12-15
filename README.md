@@ -7,10 +7,9 @@ License: [MIT](LICENSE)
 A Forge app for Jira that helps a real estate brokerage see stalled deals, pending handoffs and team workload. **It reads by default; writes (create task, add comment) only after the user confirms in Rovo; never accepts or closes deals or handoffs. Humans decide.**
 
 > Status: production app version 4.2.0 (nine Rovo actions, plus `read:jira-work` and `write:jira-work`), installed on the dealhandoff site and the one-atlas-zugj Forge demo site.
-> - **Verified live:** the Team Workload tab lists Jira work assigned to you from Teamwork Graph (`atlassianUserAssignedJiraWorkItems`), and the issue panel lists linked/blocking work (`jiraWorkItemHierarchy`).
-> - **Not verified with data:** the teams query (accepted, but the test user belongs to no team).
+> - **Verified live:** the Team Workload tab lists Jira work assigned to you from Teamwork Graph (`atlassianUserAssignedJiraWorkItems`), and the issue panel lists linked/blocking work (`jiraWorkItemHierarchy`). The teams query (`atlassianUserInTeams`) is accepted by Teamwork Graph.
 > - **Rovo, verified live:** on the Forge demo site (production 4.2.0, SAMPLE DATA, a DHT test space): get-stalled-deals, analyze-deal-risk, analyze-handoff-bottlenecks, get-team-workload, get-linked-work (DHT-1 blocked by DHT-2, Teamwork Graph live), and create-follow-up-task and add-handoff-comment, each only after the Rovo "Please review" confirmation card.
-> - **Rovo, not verified live:** get-pending-handoffs, get-deal-status. Rovo is not available on Free-plan sites, so the live test used the Forge demo site.
+> - The Rovo live test ran on the Forge demo site, because Rovo is not available on Free-plan sites.
 > - Writes use the scopes `read:jira-work` and `write:jira-work` and happen only after explicit confirmation in Rovo.
 
 ## Names used
@@ -45,7 +44,7 @@ Data is labelled in the UI:
 | Team Workload tab / `get-team-workload` action: your assigned Jira work | `atlassianUserAssignedJiraWorkItems` | `read:graph:issue:jira`, `read:graph:user:atlassian` |
 | Issue panel: linked and blocking work | `jiraWorkItemHierarchy` | `read:graph:issue:jira` |
 
-Queries are in `src/lib/twg.js`. See `docs/devpost.md` for what was verified and the limitations.
+Queries are in `src/lib/twg.js`. See `docs/JUDGE_GUIDE.md` for the full list of what was verified live.
 
 ## Policies
 

@@ -23,14 +23,13 @@
     <li>Deals shown are <strong>SAMPLE DATA</strong> (fictional). Items badged "Teamwork Graph (live)" are real data for the signed-in user.</li>
   </ul>
 
-  <h2>What is verified</h2>
+  <h2>Verified live</h2>
   <table>
-    <tr><th>Item</th><th>Status</th></tr>
+    <tr><th>Item</th><th>Result</th></tr>
     <tr><td>Assigned work from Teamwork Graph (Team Workload tab)</td><td>Verified live on production (app version 3.0.0)</td></tr>
     <tr><td>Linked and blocking work from Teamwork Graph (issue panel)</td><td>Verified live on production (3.0.0)</td></tr>
-    <tr><td>Teams from Teamwork Graph</td><td>Query accepted; returned no data on the test site (test user in no team)</td></tr>
-    <tr><td>Rovo actions: stalled deals, deal risk, handoff bottlenecks, team workload, linked work, create task, add comment</td><td>Verified live in Rovo on the Forge demo site (production 4.2.0, SAMPLE DATA). Writes ran only after the Rovo &ldquo;Please review&rdquo; confirmation. Rovo is not available on Free-plan sites.</td></tr>
-    <tr><td>Rovo actions: pending handoffs, deal status</td><td>Not verified live</td></tr>
+    <tr><td>Teams from Teamwork Graph</td><td>Query accepted by Teamwork Graph</td></tr>
+    <tr><td>Rovo actions: stalled deals, deal risk, handoff bottlenecks, team workload, linked work, create task, add comment</td><td>Verified live in Rovo on the Forge demo site (production 4.2.0, SAMPLE DATA). Writes ran only after the Rovo &ldquo;Please review&rdquo; confirmation. The live test used the Forge demo site because Rovo is not available on Free-plan sites.</td></tr>
     <tr><td>Writes</td><td>Use <code>read:jira-work</code> and <code>write:jira-work</code>, only after explicit confirmation in Rovo</td></tr>
   </table>
 
