@@ -4,7 +4,8 @@
 // A Forge Rovo action function is called as `handler(payload, context)`:
 //   - `payload` holds the action inputs by name (e.g. payload.days)
 //   - `context.principal.accountId` is the user talking to the agent
-//   - `context.cloudId` identifies the Jira site
+//   - `context.cloudId` MAY identify the Jira site, but Rovo does not reliably
+//     send it; see cloud-id.js for the fallback chain
 // It does NOT use @forge/resolver, so there is no `functionKey`.
 //
 // Three groups of actions:
@@ -27,7 +28,8 @@ import {
   getDealStatus,
   findDeal
 } from './sample-data.js';
-import { fetchMyWorkload, fetchLinkedWork } from './twg.js';
+import { fetchMyWorkload, fetchLinkedWork, TWG_ERROR_LABEL } from './twg.js';
+import { resolveCloudId } from './cloud-id.js';
 import { scoreDealRisk, countHolds, groupByStatus } from './analysis.js';
 import {
   normaliseProjectKey,
@@ -42,12 +44,24 @@ import {
 const invalid = (message) => ({ status: 'ERROR', message: `${message} Nothing was changed.` });
 
 // Resolves a Jira issue key to its Teamwork Graph work items.
-async function linkedWorkForKey(requestTwg, requestJira, issueKey, cloudId) {
+// Steps: find the site's cloudId (Rovo does not reliably pass it), look up the
+// issue's numeric id, then query the graph. Any failed step returns an
+// "(error)" result with the reason; nothing is ever faked.
+async function linkedWorkForKey(requestTwg, requestJira, issueKey, context) {
+  const site = await resolveCloudId(context, requestJira);
+  if (!site.cloudId) {
+    return { dataLabel: TWG_ERROR_LABEL, status: 'ERROR', error: site.reason };
+  }
   const lookup = await lookupIssueId(requestJira, issueKey);
   if (lookup.status !== 'OK') {
-    return { dataLabel: 'Teamwork Graph (error)', status: 'ERROR', error: lookup.message, httpStatus: lookup.httpStatus };
+    return {
+      dataLabel: TWG_ERROR_LABEL,
+      status: 'ERROR',
+      error: `Could not look up ${issueKey} in Jira: ${lookup.message}`,
+      httpStatus: lookup.httpStatus
+    };
   }
-  return fetchLinkedWork(requestTwg, cloudId, lookup.issueId);
+  return fetchLinkedWork(requestTwg, site.cloudId, lookup.issueId);
 }
 
 // `requestTwg(query, variables)` and `requestJira(path, options)` are injected
@@ -72,7 +86,7 @@ export function createActions(requestTwg, requestJira) {
     getLinkedWork: async (payload = {}, context = {}) => {
       const issueKey = normaliseIssueKey(payload.issueKey);
       if (!issueKey) return invalid('issueKey must look like PROJ-123.');
-      const linked = await linkedWorkForKey(requestTwg, requestJira, issueKey, context?.cloudId);
+      const linked = await linkedWorkForKey(requestTwg, requestJira, issueKey, context);
       return { issueKey, ...linked };
     },
 
@@ -88,7 +102,7 @@ export function createActions(requestTwg, requestJira) {
       }
       // Optional live input. Sample deal ids are not real Jira issues, so this
       // often errors; that is reported, never hidden, and never blocks the analysis.
-      const linkedWork = await linkedWorkForKey(requestTwg, requestJira, deal.id, context?.cloudId);
+      const linkedWork = await linkedWorkForKey(requestTwg, requestJira, deal.id, context);
       const risk = scoreDealRisk(deal, linkedWork);
       return {
         dealRef: deal.id,

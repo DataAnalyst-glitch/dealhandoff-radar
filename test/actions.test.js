@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createActions } from '../src/lib/actions-core.js';
 
+const CLOUD = '11111111-2222-3333-4444-555555555555';
 const ok = (body) => ({ status: 200, ok: true, json: async () => body });
 // Fake TWG client returning one team and one work item.
 const fakeTwg = async (query) =>
@@ -18,7 +19,7 @@ const fakeJira = async (path, options = {}) => {
   return jiraReply(path, options);
 };
 const actions = createActions(fakeTwg, fakeJira);
-const ctx = { principal: { accountId: 'acc-1' }, cloudId: 'site-1' };
+const ctx = { principal: { accountId: 'acc-1' }, cloudId: CLOUD };
 const reset = () => { jiraCalls.length = 0; jiraReply = () => ok({ id: '10001', key: 'SCRUM-9', fields: { summary: 's' } }); };
 
 test('every action is a (payload, context) function that works without functionKey', async () => {
@@ -45,7 +46,7 @@ test('get-linked-work looks up the issue id then queries Teamwork Graph (live)',
   reset();
   const twg = createActions(
     async (q, v) => {
-      assert.equal(v.workItemAri, 'ari:cloud:jira:site-1:issue/10001');
+      assert.equal(v.workItemAri, `ari:cloud:jira:${CLOUD}:issue/10001`);
       return ok({ data: { jiraWorkItemHierarchy: { edges: [{ node: { __typename: 'JiraWorkItem', id: 'i', key: 'SCRUM-2', summary: 'Blocker', status: { name: 'To Do' } } }] } } });
     },
     fakeJira
@@ -189,4 +190,77 @@ test('manifest: actions, verbs, handlers and scopes match the safety contract', 
   assert.deepEqual(scopes.sort(), ['read:graph:issue:jira', 'read:graph:team:atlassian', 'read:graph:user:atlassian', 'read:jira-work', 'write:jira-work']);
   // the agent prompt must demand confirmation
   assert.match(manifest, /explicit confirmation/);
+});
+
+// ---- cloudId fallback chain (Rovo does not reliably pass context.cloudId) ----
+const ISSUE_OK = ok({ id: '10001', key: 'SCRUM-1', fields: { summary: 's' } });
+const graphOk = ok({ data: { jiraWorkItemHierarchy: { edges: [{ node: { __typename: 'JiraWorkItem', id: 'i', key: 'SCRUM-2', summary: 'B', status: { name: 'To Do' } } }] } } });
+// Builds actions whose graph fake records the ARI it was asked about, and whose
+// Jira fake answers tenant_info according to `tenant`.
+function chainActions(tenant) {
+  const seen = { ari: null, paths: [] };
+  const jira = async (path) => {
+    seen.paths.push(path);
+    return path === '/_edge/tenant_info' ? tenant() : ISSUE_OK;
+  };
+  const twg = async (q, v) => { seen.ari = v.workItemAri; return graphOk; };
+  return { seen, acts: createActions(twg, jira) };
+}
+
+test('cloudId fallback 1: context.cloudId is used first and tenant info is not called', async () => {
+  const { seen, acts } = chainActions(() => { throw new Error('must not be called'); });
+  const r = await acts.getLinkedWork({ issueKey: 'SCRUM-1' }, { cloudId: CLOUD });
+  assert.equal(r.dataLabel, 'Teamwork Graph (live)');
+  assert.equal(seen.ari, `ari:cloud:jira:${CLOUD}:issue/10001`);
+  assert.ok(!seen.paths.includes('/_edge/tenant_info'));
+});
+
+test('cloudId fallback 2: parses context.installContext (site ARI)', async () => {
+  const { seen, acts } = chainActions(() => { throw new Error('must not be called'); });
+  const r = await acts.getLinkedWork({ issueKey: 'SCRUM-1' }, { installContext: `ari:cloud:jira::site/${CLOUD}` });
+  assert.equal(r.dataLabel, 'Teamwork Graph (live)');
+  assert.equal(seen.ari, `ari:cloud:jira:${CLOUD}:issue/10001`);
+});
+
+test('cloudId fallback 3: tenant info endpoint when context has nothing usable', async () => {
+  const { seen, acts } = chainActions(() => ok({ cloudId: CLOUD }));
+  const r = await acts.getLinkedWork({ issueKey: 'SCRUM-1' }, { installContext: 'garbage', principal: { accountId: 'a' } });
+  assert.equal(r.dataLabel, 'Teamwork Graph (live)');
+  assert.equal(seen.ari, `ari:cloud:jira:${CLOUD}:issue/10001`);
+  assert.ok(seen.paths.includes('/_edge/tenant_info'));
+});
+
+test('cloudId error path: every fallback fails -> (error) with a clear reason, no graph call', async () => {
+  for (const tenant of [
+    () => ({ ok: false, status: 404, json: async () => ({}) }),
+    () => ok({ nothing: true }),
+    () => { throw new Error('blocked'); }
+  ]) {
+    const { seen, acts } = chainActions(tenant);
+    const r = await acts.getLinkedWork({ issueKey: 'SCRUM-1' }, {});
+    assert.equal(r.dataLabel, 'Teamwork Graph (error)');
+    assert.equal(r.status, 'ERROR');
+    assert.match(r.error, /Could not determine the Jira site id/);
+    assert.match(r.error, /context\.cloudId is not set/);
+    assert.equal(seen.ari, null, 'graph is not queried without a cloudId');
+  }
+});
+
+test('analyze-deal-risk uses the same cloudId fallback and reports the reason when it fails', async () => {
+  const good = chainActions(() => ok({ cloudId: CLOUD }));
+  const a = await good.acts.analyzeDealRisk({ dealId: 'REOOPS-3' }, {});
+  assert.equal(a.sources.linkedWork.dataLabel, 'Teamwork Graph (live)');
+  const bad = chainActions(() => ({ ok: false, status: 403, json: async () => ({}) }));
+  const b = await bad.acts.analyzeDealRisk({ dealId: 'REOOPS-3' }, {});
+  assert.equal(b.sources.linkedWork.dataLabel, 'Teamwork Graph (error)');
+  assert.match(b.sources.linkedWork.error, /HTTP 403/);
+  assert.ok(b.riskLevel, 'analysis still returns a result');
+});
+
+test('cloud-id helpers validate input strictly', async () => {
+  const { parseInstallContext, isCloudId } = await import('../src/lib/cloud-id.js');
+  assert.equal(parseInstallContext(`ari:cloud:jira::site/${CLOUD}`), CLOUD);
+  assert.equal(parseInstallContext('ari:cloud:jira::site/not-a-uuid'), null);
+  assert.equal(parseInstallContext(undefined), null);
+  assert.equal(isCloudId('site-1'), false);
 });
