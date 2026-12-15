@@ -15,12 +15,14 @@ All deals shown in the app are **SAMPLE DATA** (fictional). Items labelled **Tea
 7. **Rovo**: open the **Real Estate Operations Agent** and try:
    - "Show me all stalled deals"
    - "Which deals have missing handoffs?"
-   - "What is the team workload this week?" (also calls Teamwork Graph; not yet verified live)
+   - "What is the team workload this week?" (also calls Teamwork Graph; verified live in Rovo on the demo site)
    - "How risky is REOOPS-1 and what should we do next?" (analysis; SAMPLE DATA plus Teamwork Graph if available)
    - "Where are the handoff bottlenecks?" (analysis)
    - "Show work linked to SCRUM-1" (Teamwork Graph, live)
    - "Create a follow-up task for REOOPS-1" (WRITE: Rovo shows what it will create and asks you to confirm; it then creates one Task labelled `dealhandoff`, default project SCRUM)
    - "Add a comment to SCRUM-1: ..." (WRITE: only after you confirm)
+
+Rovo is not available on Free-plan sites; the live test used the Forge demo site. Writes use the scopes `read:jira-work` and `write:jira-work` and happen only after explicit confirmation in Rovo.
 
 The app reads by default; writes (create task, add comment) only after the user confirms in Rovo; it never accepts or closes deals or handoffs. It does not transition, edit or delete issues.
 
@@ -32,4 +34,5 @@ The app reads by default; writes (create task, add comment) only after the user 
 | Assigned-work query (Team Workload tab) | verified live on production (3.0.0) |
 | Teams query | accepted; returned no data (test user in no team); not verified with data |
 | Linked-work query (issue panel) | verified live on production (3.0.0) |
-| Rovo agent (incl. analysis, writes and the confirmation step) | unit-tested only, not verified live |
+| Rovo: get-stalled-deals, analyze-deal-risk, analyze-handoff-bottlenecks, get-team-workload, get-linked-work, create-follow-up-task, add-handoff-comment (writes only after the Rovo "Please review" card) | verified live on the Forge demo site (production 4.2.0, SAMPLE DATA) |
+| Rovo: get-pending-handoffs, get-deal-status | not verified live |

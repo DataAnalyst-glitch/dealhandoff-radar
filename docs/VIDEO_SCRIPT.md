@@ -10,11 +10,11 @@ Honest claims only. Say "SAMPLE DATA" whenever deals are on screen. Do not show 
 
 **1:35–2:25 Teamwork Graph, linked work in the issue.** Open an issue that another issue blocks. "Panels are hidden until opened: click the app icon next to the plus in the issue header and choose Deal Intelligence." Show "Linked and blocking work" with the Teamwork Graph (live) badge listing the blocking issue (for example SCRUM-2: Task 2 [In Progress]). "If a call fails, the badge turns to Teamwork Graph (error) and shows the error text. We never fall back to fake data."
 
-**2:25–2:50 Rovo agent.** "The Real Estate Operations Agent has nine actions: five that read, two that analyse deal risk and handoff bottlenecks, and two that write: create a follow-up task and add a comment. Writes happen only after you confirm in Rovo, and the agent never accepts or closes deals or handoffs. Rovo agent: unit-tested only, not verified live." (Only show a live Rovo clip if it has been verified.)
+**2:25–2:50 Rovo agent.** "The Real Estate Operations Agent has nine actions: five that read, two that analyse deal risk and handoff bottlenecks, and two that write: create a follow-up task and add a comment. Writes happen only after you confirm in Rovo, and the agent never accepts or closes deals or handoffs. These were tested live in Rovo on the Forge demo site; every write waited for the Rovo review card." (Say the data is SAMPLE DATA. Rovo is not available on Free-plan sites.)
 
 **2:50–3:00 Close.** "Three read-only Teamwork Graph scopes plus Jira read and write work for two confirmed actions, no storage, no external calls. Humans decide. DealHandoff Radar."
 
 ## Pre-recording checklist
 - Assign two issues to the demo user; make one issue block another.
 - Open the panel once on the issue you will film.
-- Do not claim teams data, Rovo live behaviour, or anything beyond the above.
+- Do not claim teams data, get-pending-handoffs or get-deal-status in Rovo, Marketplace, or anything beyond the verified list.
