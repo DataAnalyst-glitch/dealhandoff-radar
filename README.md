@@ -2,7 +2,10 @@
 
 A read-only Forge app for Jira that helps a real estate brokerage see stalled deals, pending handoffs and team workload. **Humans decide; the app never changes or closes deals or handoffs.**
 
-> Status: the Teamwork Graph (TWG) integration is implemented and deployed to a **development** environment only. Live results are **pending manual verification** (see `docs/JUDGE_GUIDE.md`). Rovo actions are **unit-tested only** until confirmed in the Rovo UI.
+> Status (development site, version 4.2.0):
+> - **Verified live:** the Team Workload tab lists Jira work assigned to you from Teamwork Graph (`atlassianUserAssignedJiraWorkItems`).
+> - **Not verified with data:** the teams query (accepted, but the test user belongs to no team).
+> - **Not yet verified live:** the issue panel's linked-work query, and the Rovo agent (unit-tested only).
 
 ## Names used
 
@@ -18,12 +21,12 @@ A read-only Forge app for Jira that helps a real estate brokerage see stalled de
 ## What it does
 
 - **Control Center** (Jira admin page): tabs Stalled Deals, Pending Handoffs, Team Workload.
-- **Deal Intelligence** (issue panel): shows the sample deal that matches the issue key, plus linked/blocking work from Teamwork Graph.
+- **Deal Intelligence** (issue panel): shows the sample deal that matches the issue key, plus linked/blocking work from Teamwork Graph (not yet verified live).
 - **Rovo agent** with 5 read-only actions: stalled deals, pending handoffs, team workload, deal status, draft follow-up task.
 
 Data is labelled in the UI:
 - `SAMPLE DATA`: five fictional deals in `src/lib/sample-data.js`. Nothing is read from or written to Jira for these.
-- `Teamwork Graph (live)`: real data for the signed-in user, fetched via `api.asUser().requestTeamworkGraph`. Failures are shown as errors, never replaced by sample data.
+- `Teamwork Graph (live)`: real data for the signed-in user, fetched via `api.asUser().requestTeamworkGraph`. If a call fails the label becomes `Teamwork Graph (error)` with the error text; failures are never replaced by sample data.
 
 ## Teamwork Graph use
 
@@ -33,7 +36,7 @@ Data is labelled in the UI:
 | Team Workload tab / `get-team-workload` action: your assigned Jira work | `atlassianUserAssignedJiraWorkItems` | `read:graph:issue:jira`, `read:graph:user:atlassian` |
 | Issue panel: linked and blocking work | `jiraWorkItemHierarchy` | `read:graph:issue:jira` |
 
-Queries are in `src/lib/twg.js`. See `docs/devpost.md` for what they return once verified.
+Queries are in `src/lib/twg.js`. See `docs/devpost.md` for what was verified and the limitations.
 
 ## Safety
 
