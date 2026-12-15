@@ -26,7 +26,10 @@ Calls run as the signed-in user (`api.asUser().requestTeamworkGraph`). Scopes: `
 
 **Limitations (stated plainly):**
 - The teams query (`dealhandoff_userTeams`, field `atlassianUserInTeams`) was accepted but returned an empty list on the test site because the test user belongs to no team, so it is NOT verified with data.
-- Rovo agent: unit-tested only, not verified live. This includes the new analysis and write actions and the Rovo confirmation step.
+- Verified live in Rovo on the Forge demo site (production 4.2.0, SAMPLE DATA, a DHT test space): get-stalled-deals, analyze-deal-risk, analyze-handoff-bottlenecks, get-team-workload, get-linked-work (DHT-1 blocked by DHT-2, Teamwork Graph live), and create-follow-up-task and add-handoff-comment, each only after the Rovo "Please review" confirmation card.
+- Not verified live in Rovo: get-pending-handoffs, get-deal-status, and the teams query (the test user is in no team). Not on the Atlassian Marketplace.
+- Rovo is not available on Free-plan sites, so the live test used the Forge demo site.
+- Writes use the scopes `read:jira-work` and `write:jira-work` and happen only after explicit confirmation in Rovo.
 
 Other queries in `src/lib/twg.js`:
 - `dealhandoff_userTeams`: `atlassianUserInTeams(userId: $userId, first: 25)` selecting `... on AtlassianTeam { id displayName }`.
@@ -45,4 +48,4 @@ Teamwork Graph calls only run as the user, scopes are per object type, and schem
 Replace sample deals with deals read from Jira issues, extend Teamwork Graph use to teams linked to a project, and move the views to UI Kit.
 
 ## Testing instructions
-Follow `docs/JUDGE_GUIDE.md`. Install on a Jira Cloud site, assign a Jira issue to yourself, open Apps > Real Estate Operations Hub > Team Workload and look for it in the "Teamwork Graph (live)" box. Then open any issue, click the app icon next to "+" in the issue header and choose Deal Intelligence to see linked/blocking work from Teamwork Graph. Rovo agent: unit-tested only, not verified live.
+Follow `docs/JUDGE_GUIDE.md`. Install on a Jira Cloud site, assign a Jira issue to yourself, open Apps > Real Estate Operations Hub > Team Workload and look for it in the "Teamwork Graph (live)" box. Then open any issue, click the app icon next to "+" in the issue header and choose Deal Intelligence to see linked/blocking work from Teamwork Graph. Rovo: see the verified-live list under Limitations; Rovo is not available on Free-plan sites, so the live test used the Forge demo site.
