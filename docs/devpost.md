@@ -7,10 +7,10 @@ Everything below is limited to what is implemented. Anything not yet verified li
 Brokerage deals pass between teams (sales, documentation, legal, closing). Handoffs get sent and never accepted, and deals stall without anyone noticing.
 
 ## What it does
-A read-only Jira app: a Control Center (Stalled Deals, Pending Handoffs, Team Workload), a Deal Intelligence issue panel, and a Rovo agent with 5 read-only actions. Sample deals are fictional and labelled SAMPLE DATA. Teamwork Graph data is labelled "Teamwork Graph (live)" when the call succeeds, or "Teamwork Graph (error)" when it fails. Humans decide; the app never changes or closes deals or handoffs.
+A Jira app: a Control Center (Stalled Deals, Pending Handoffs, Team Workload), a Deal Intelligence issue panel, and a Rovo agent with 9 actions covering read, analysis (deal risk, handoff bottlenecks) and write. Sample deals are fictional and labelled SAMPLE DATA. Teamwork Graph data is labelled "Teamwork Graph (live)" when the call succeeds, or "Teamwork Graph (error)" when it fails. It reads by default; writes (create task, add comment) only after the user confirms in Rovo; never accepts or closes deals or handoffs. Humans decide.
 
 ## How we built it
-Atlassian Forge (Custom UI for the two views, resolvers, Rovo agent and actions) on Jira Cloud. Teamwork Graph is called with `api.asUser().requestTeamworkGraph` and three read-only graph scopes. Unit tests use the Node test runner.
+Atlassian Forge (Custom UI for the two views, resolvers, Rovo agent and actions) on Jira Cloud. Teamwork Graph is called with `api.asUser().requestTeamworkGraph` and three read-only graph scopes, plus `read:jira-work` and `write:jira-work` for the two confirmed writes (create one Task, add one comment, both as the user). Unit tests use the Node test runner.
 
 ## How we use Teamwork Graph
 Calls run as the signed-in user (`api.asUser().requestTeamworkGraph`). Scopes: `read:graph:issue:jira`, `read:graph:user:atlassian`, `read:graph:team:atlassian`.
@@ -26,7 +26,7 @@ Calls run as the signed-in user (`api.asUser().requestTeamworkGraph`). Scopes: `
 
 **Limitations (stated plainly):**
 - The teams query (`dealhandoff_userTeams`, field `atlassianUserInTeams`) was accepted but returned an empty list on the test site because the test user belongs to no team, so it is NOT verified with data.
-- The Rovo agent has NOT yet been verified live (unit-tested only).
+- Rovo agent: unit-tested only, not verified live. This includes the new analysis and write actions and the Rovo confirmation step.
 
 Other queries in `src/lib/twg.js`:
 - `dealhandoff_userTeams`: `atlassianUserInTeams(userId: $userId, first: 25)` selecting `... on AtlassianTeam { id displayName }`.
@@ -36,7 +36,7 @@ Other queries in `src/lib/twg.js`:
 Teamwork Graph is a Preview API with per-object-type scopes where a missing scope can silently return empty lists, so the UI shows errors and an explicit note that empty can mean "no data or scope not granted". Rovo actions need plain `(payload, context)` handlers rather than a resolver.
 
 ## Accomplishments
-Honest data labelling (SAMPLE DATA vs live), a read-only agent with draft-only follow-ups, minimal read-only scopes, and unit tests for helpers and every action handler.
+Honest data labelling (SAMPLE DATA vs live), an agent that reads by default and writes only after the user confirms, two extra scopes for exactly two write actions, and unit tests for helpers and every action handler.
 
 ## What we learned
 Teamwork Graph calls only run as the user, scopes are per object type, and schema field names must be checked against the live API.
@@ -45,4 +45,4 @@ Teamwork Graph calls only run as the user, scopes are per object type, and schem
 Replace sample deals with deals read from Jira issues, extend Teamwork Graph use to teams linked to a project, and move the views to UI Kit.
 
 ## Testing instructions
-Follow `docs/JUDGE_GUIDE.md`. Install on a Jira Cloud site, assign a Jira issue to yourself, open Apps > Real Estate Operations Hub > Team Workload and look for it in the "Teamwork Graph (live)" box. Then open any issue, click the app icon next to "+" in the issue header and choose Deal Intelligence to see linked/blocking work from Teamwork Graph. Rovo behaviour is unit-tested only and not yet verified live.
+Follow `docs/JUDGE_GUIDE.md`. Install on a Jira Cloud site, assign a Jira issue to yourself, open Apps > Real Estate Operations Hub > Team Workload and look for it in the "Teamwork Graph (live)" box. Then open any issue, click the app icon next to "+" in the issue header and choose Deal Intelligence to see linked/blocking work from Teamwork Graph. Rovo agent: unit-tested only, not verified live.
