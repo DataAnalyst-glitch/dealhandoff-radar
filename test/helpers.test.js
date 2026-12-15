@@ -75,13 +75,15 @@ test('fetchMyWorkload maps teams and work items and passes the user ARI', async 
     seen.push(variables.userId);
     return query.includes('atlassianUserInTeams')
       ? fakeResponse({ data: { atlassianUserInTeams: { edges: [{ node: { __typename: 'AtlassianTeam', id: 't1', displayName: 'Legal' } }] } } })
-      : fakeResponse({ data: { atlassianUserAssignedJiraWorkItems: { edges: [{ node: { __typename: 'JiraWorkItem', id: 'w1', title: 'Do it', status: { name: 'To Do' } } }] } } });
+      : fakeResponse({ data: { atlassianUserAssignedJiraWorkItems: { edges: [{ node: { __typename: 'JiraWorkItem', id: 'w1', key: 'K-1', summary: 'Do it', status: { name: 'To Do' } } }] } } });
   };
   const r = await fetchMyWorkload(request, 'acc-1');
   assert.equal(r.status, 'OK');
   assert.equal(r.dataLabel, 'Teamwork Graph (live)');
   assert.deepEqual(r.teams.items, [{ id: 't1', name: 'Legal' }]);
   assert.equal(r.assignedWork.items[0].status, 'To Do');
+  assert.equal(r.assignedWork.items[0].title, 'Do it');
+  assert.equal(r.assignedWork.items[0].key, 'K-1');
   assert.deepEqual(seen, ['ari:cloud:identity::user/acc-1', 'ari:cloud:identity::user/acc-1']);
 });
 
@@ -89,6 +91,7 @@ test('fetchMyWorkload reports ERROR when one query fails (no silent fallback)', 
   const r = await fetchMyWorkload(async () => fakeResponse({ errors: [{ message: 'nope' }] }), 'acc-1');
   assert.equal(r.status, 'ERROR');
   assert.equal(r.teams.status, 'ERROR');
+  assert.equal(r.dataLabel, 'Teamwork Graph (error)', 'a failed call is never labelled live');
 });
 
 test('fetchMyWorkload and fetchLinkedWork refuse missing context', async () => {
@@ -99,4 +102,15 @@ test('fetchMyWorkload and fetchLinkedWork refuse missing context', async () => {
 test('toWorkItems / toTeams drop unexpected node types', () => {
   assert.deepEqual(toWorkItems([{ __typename: 'Other' }]), []);
   assert.deepEqual(toTeams([{ __typename: 'Other' }]), []);
+});
+
+test('every TWG query has a valid operation name and only documented JiraWorkItem fields', async () => {
+  const { ASSIGNED_WORK_QUERY, USER_TEAMS_QUERY, LINKED_WORK_QUERY } = await import('../src/lib/twg.js');
+  for (const q of [ASSIGNED_WORK_QUERY, USER_TEAMS_QUERY, LINKED_WORK_QUERY]) {
+    // shape: query <company>_<operation>, company >= 3 chars, operation >= 4 chars, <= 100 total
+    const m = q.match(/query\s+([A-Za-z0-9]{3,})_([A-Za-z0-9]{4,})\s*\(/);
+    assert.ok(m && m[0].length <= 100, `bad operation name in: ${q.slice(0, 60)}`);
+    assert.ok(!/\btitle\b/.test(q), 'JiraWorkItem has no `title` field');
+  }
+  assert.match(ASSIGNED_WORK_QUERY, /key summary status/);
 });
