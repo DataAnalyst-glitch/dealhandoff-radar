@@ -2,7 +2,7 @@
 
 A read-only Forge app for Jira that helps a real estate brokerage see stalled deals, pending handoffs and team workload. **Humans decide; the app never changes or closes deals or handoffs.**
 
-> Status (development site, version 4.2.0):
+> Status (production install, app version 3.0.0):
 > - **Verified live:** the Team Workload tab lists Jira work assigned to you from Teamwork Graph (`atlassianUserAssignedJiraWorkItems`), and the issue panel lists linked/blocking work (`jiraWorkItemHierarchy`).
 > - **Not verified with data:** the teams query (accepted, but the test user belongs to no team).
 > - **Not yet verified live:** the Rovo agent (unit-tested only).
@@ -21,7 +21,7 @@ A read-only Forge app for Jira that helps a real estate brokerage see stalled de
 ## What it does
 
 - **Control Center** (Jira admin page): tabs Stalled Deals, Pending Handoffs, Team Workload.
-- **Deal Intelligence** (issue panel): shows the sample deal that matches the issue key, plus linked/blocking work from Teamwork Graph (verified live on the development site; open it from the app icon next to "+" in the issue header).
+- **Deal Intelligence** (issue panel): shows the sample deal that matches the issue key, plus linked/blocking work from Teamwork Graph (verified live on production; open it from the app icon next to "+" in the issue header).
 - **Rovo agent** with 5 read-only actions: stalled deals, pending handoffs, team workload, deal status, draft follow-up task.
 
 Data is labelled in the UI:
@@ -37,6 +37,13 @@ Data is labelled in the UI:
 | Issue panel: linked and blocking work | `jiraWorkItemHierarchy` | `read:graph:issue:jira` |
 
 Queries are in `src/lib/twg.js`. See `docs/devpost.md` for what was verified and the limitations.
+
+## Policies
+
+- [Privacy](docs/PRIVACY.md)
+- [Terms](docs/TERMS.md)
+- [Support](docs/SUPPORT.md)
+- [Judge guide](docs/JUDGE_GUIDE.md), [video script](docs/VIDEO_SCRIPT.md), [Devpost text](docs/devpost.md), [decisions](docs/decisions.md)
 
 ## Safety
 
