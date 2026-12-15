@@ -1,6 +1,7 @@
 // Resolver definitions shared by the Control Center and the issue panel.
 // The Custom UI front end calls these with `invoke('<name>', payload)`.
-import Resolver from '@forge/resolver';
+import * as resolverModule from '@forge/resolver';
+import { unwrapDefault } from './interop.js';
 import {
   getStalledDeals,
   getPendingHandoffs,
@@ -8,6 +9,9 @@ import {
   getDealStatus
 } from './sample-data.js';
 import { fetchMyWorkload, fetchLinkedWork } from './twg.js';
+
+// See interop.js: guarantees we get the Resolver class, not the module object.
+const Resolver = unwrapDefault(resolverModule);
 
 export function createResolver(requestTwg) {
   const resolver = new Resolver();
