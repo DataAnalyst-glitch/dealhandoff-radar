@@ -1,0 +1,20 @@
+# Video script (about 3:00)
+
+Honest claims only. Say "SAMPLE DATA" whenever deals are on screen. Do not show IDs, emails or tokens.
+
+**0:00–0:20 Problem.** "In a brokerage, a deal moves between sales, documentation, legal and closing. Handoffs get sent and never accepted, and deals stall. DealHandoff Radar is a read-only Jira app that makes this visible. Humans make every decision."
+
+**0:20–0:50 Control Center (SAMPLE DATA).** Open Apps > Real Estate Operations Hub. "These five deals are SAMPLE DATA: fictional deals, names and properties." Show the Stalled Deals tab (days stalled, handoff badge, next action), then the Pending Handoffs tab (blockers).
+
+**0:50–1:35 Teamwork Graph, assigned work.** Open Team Workload. "This green box is labelled Teamwork Graph (live). It is real data, fetched as the signed-in user from the Teamwork Graph API: Jira work assigned to me." Show the assigned issues (for example SCRUM-1: Task 1 [To Do]). "Below is SAMPLE DATA, kept clearly separate." Mention: "The box also asks for my teams. On this test site the user is in no team, so that list is empty."
+
+**1:35–2:25 Teamwork Graph, linked work in the issue.** Open an issue that another issue blocks. "Panels are hidden until opened: click the app icon next to the plus in the issue header and choose Deal Intelligence." Show "Linked and blocking work" with the Teamwork Graph (live) badge listing the blocking issue (for example SCRUM-2: Task 2 [In Progress]). "If a call fails, the badge turns to Teamwork Graph (error) and shows the error text. We never fall back to fake data."
+
+**2:25–2:50 Rovo agent.** "The Real Estate Operations Agent has five read-only actions: stalled deals, pending handoffs, team workload, deal status and a draft follow-up task. The follow-up is only a draft; nothing is created in Jira. We have unit-tested these actions, and we have not yet verified the agent live in the Rovo UI." (Only show a live Rovo clip if it has been verified.)
+
+**2:50–3:00 Close.** "Three read-only Teamwork Graph scopes, no storage, no external calls. Humans decide. DealHandoff Radar."
+
+## Pre-recording checklist
+- Assign two issues to the demo user; make one issue block another.
+- Open the panel once on the issue you will film.
+- Do not claim teams data, Rovo live behaviour, or anything beyond the above.

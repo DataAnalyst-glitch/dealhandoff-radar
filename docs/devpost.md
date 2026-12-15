@@ -15,12 +15,12 @@ Atlassian Forge (Custom UI for the two views, resolvers, Rovo agent and actions)
 ## How we use Teamwork Graph
 Calls run as the signed-in user (`api.asUser().requestTeamworkGraph`). Scopes: `read:graph:issue:jira`, `read:graph:user:atlassian`, `read:graph:team:atlassian`.
 
-**Verified live (development site, version 4.2.0):** the query `dealhandoff_assignedWork` calls the curated field `atlassianUserAssignedJiraWorkItems(userId: $userId, first: 25)` and selects `... on JiraWorkItem { id key summary status { name } }`. After two Jira issues were assigned to the test user, the Team Workload tab, in a box labelled "Teamwork Graph (live)", listed:
+**Verified live (first on the development site, then on the production install, app version 3.0.0):** the query `dealhandoff_assignedWork` calls the curated field `atlassianUserAssignedJiraWorkItems(userId: $userId, first: 25)` and selects `... on JiraWorkItem { id key summary status { name } }`. After two Jira issues were assigned to the test user, the Team Workload tab, in a box labelled "Teamwork Graph (live)", listed:
 
 - `SCRUM-1: Task 1 [To Do]`
 - `SCRUM-2: Task 2 [In Progress]`
 
-**Also verified live (development site, version 4.3.0):** the query `dealhandoff_linkedWork` calls `jiraWorkItemHierarchy(id: $workItemAri, kinds: [BLOCKS, BLOCKED_BY, LINKED], first: 25)`. On the issue `SCRUM-1`, the Deal Intelligence panel's "Linked and blocking work" box, badged "Teamwork Graph (live)", listed:
+**Also verified live (development site, then production 3.0.0):** the query `dealhandoff_linkedWork` calls `jiraWorkItemHierarchy(id: $workItemAri, kinds: [BLOCKS, BLOCKED_BY, LINKED], first: 25)`. On the issue `SCRUM-1`, the Deal Intelligence panel's "Linked and blocking work" box, badged "Teamwork Graph (live)", listed:
 
 - `SCRUM-2: Task 2 [In Progress]`
 
