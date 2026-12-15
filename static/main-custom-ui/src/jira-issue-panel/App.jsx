@@ -21,30 +21,63 @@ function StatusBadge({ status }) {
 
 export default function App() {
   const [deal, setDeal] = useState(null);
+  const [linked, setLinked] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const [issueKey, setIssueKey] = useState(null);
 
   useEffect(() => {
     view.getContext().then(ctx => {
-      const key = ctx?.extension?.issue?.key || 'REOOPS-1';
+      const key = ctx?.extension?.issue?.key || '';
       setIssueKey(key);
-      return invoke('get-deal-status', { dealRef: key });
-    }).then(result => {
+      // Sample deal details (matched by issue key) and LIVE Teamwork Graph linked work.
+      return Promise.all([
+        invoke('get-deal-status', { dealRef: key }),
+        invoke('get-twg-linked-work', {})
+      ]);
+    }).then(([result, linkedResult]) => {
       setDeal(result);
+      setLinked(linkedResult);
       setLoading(false);
-    }).catch(() => setLoading(false));
+    }).catch((e) => { setLoadError(String(e?.message || e)); setLoading(false); });
   }, []);
 
   if (loading) {
     return <div style={{ padding: '16px', color: '#6B778C' }}>Loading deal intelligence...</div>;
   }
 
+  const linkedBlock = (
+    <div style={{ background: '#E3FCEF', border: '1px solid #00875A', borderRadius: '6px', padding: '10px', marginTop: '12px' }}>
+      <strong style={{ fontSize: '13px' }}>Linked and blocking work </strong>
+      <span style={{ background: '#00875A', color: 'white', padding: '1px 6px', borderRadius: '8px', fontSize: '10px' }}>
+        Teamwork Graph (live)
+      </span>
+      {!linked ? null : linked.status !== 'OK' ? (
+        <div style={{ color: '#BF2600', fontSize: '12px', marginTop: '4px' }}>
+          Teamwork Graph error: {linked.error}
+          {(linked.errors || []).map((e, i) => <div key={i}>• {e.message}</div>)}
+        </div>
+      ) : linked.items.length === 0 ? (
+        <div style={{ color: '#6B778C', fontSize: '12px', marginTop: '4px' }}>No linked work returned.</div>
+      ) : (
+        <ul style={{ margin: '4px 0 0 0', paddingLeft: '16px', fontSize: '13px' }}>
+          {linked.items.map((w) => <li key={w.id}>{w.title} [{w.status}]</li>)}
+        </ul>
+      )}
+    </div>
+  );
+
+  if (loadError) {
+    return <div style={{ padding: '16px', color: '#BF2600', fontSize: '13px' }}>Could not load: {loadError}</div>;
+  }
+
   if (!deal || deal.status === 'NOT_FOUND') {
     return (
       <div style={{ padding: '16px' }}>
         <p style={{ color: '#6B778C', fontSize: '13px' }}>
-          No deal data found for {issueKey}. This panel works with REOOPS deal issues.
+          No SAMPLE DATA deal matches {issueKey}. Sample deals are REOOPS-1 to REOOPS-5.
         </p>
+        {linkedBlock}
       </div>
     );
   }
@@ -103,8 +136,9 @@ export default function App() {
       <div style={{ fontSize: '11px', color: '#97A0AF', borderTop: '1px solid #DFE1E6', paddingTop: '8px', marginTop: '8px' }}>
         Handoff: {deal.handoffStatus} · Last activity: {new Date(deal.lastActivity).toLocaleDateString()}
         <br />
-        <em>Demo data only. All deals and names are fictional.</em>
+        <em>SAMPLE DATA: all deals and names are fictional.</em>
       </div>
+      {linkedBlock}
     </div>
   );
 }

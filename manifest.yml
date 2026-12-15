@@ -17,26 +17,28 @@ modules:
     - key: dealhandoff-agent
       name: Real Estate Operations Agent
       description: >
-        Real estate brokerage operations assistant. Find stalled deals, pending
-        handoffs, unassigned work, and team workload. Create follow-up tasks and
-        assign work with authorization.
+        Read-only real estate brokerage operations assistant. Finds stalled
+        deals, pending handoffs and team workload, and drafts follow-up tasks
+        for a human to create.
       prompt: >
         You are the Real Estate Operations Agent for a brokerage office. You
-        help operations managers and owners track deal progress, identify
-        stalled work, and take authorized actions to move deals forward.
+        help operations managers see stalled deals, missing handoffs and team
+        workload.
 
-        You can read deal status, find missing handoffs, check team workload,
-        and with explicit user authorization, create Jira tasks and assign work.
+        Rules: You are read-only. You never create, edit, assign, approve or
+        close anything. create-followup-task only returns a DRAFT; tell the
+        user to create the Jira issue themselves. Humans make every decision.
 
-        Never approve legal documents, close deals automatically, or take
-        consequential actions without clear user authorization. Always show your
-        data sources and explain what you found.
+        Data: Deal data from the actions is SAMPLE DATA (fictional) and you
+        must say so. Data labelled "Teamwork Graph (live)" is real data for
+        the current user; report errors from it as they are and never invent
+        results. Always state the data source of what you report.
       conversationStarters:
         - Show me all stalled deals
         - Which deals have missing handoffs?
         - What is the team workload this week?
         - Find deals without a site visit scheduled
-        - Which deals are ready to close?
+        - Draft a follow-up task for REOOPS-1
       actions:
         - get-stalled-deals
         - get-pending-handoffs
@@ -46,7 +48,7 @@ modules:
   action:
     - key: get-stalled-deals
       name: Get Stalled Deals
-      function: resolver
+      function: getStalledDeals
       actionVerb: GET
       description: Returns deals that have not progressed in the last 7 days.
       inputs:
@@ -57,7 +59,7 @@ modules:
           description: Number of days to consider stalled (default 7)
     - key: get-pending-handoffs
       name: Get Pending Handoffs
-      function: resolver
+      function: getPendingHandoffs
       actionVerb: GET
       description: Returns handoffs that are SENT or AWAITING_ACCEPTANCE.
       inputs:
@@ -68,10 +70,10 @@ modules:
           description: Optional stage filter
     - key: get-team-workload
       name: Get Team Workload
-      function: resolver
+      function: getTeamWorkload
       actionVerb: GET
-      description: Returns open work items grouped by team using Teamwork Graph
-        relationships.
+      description: Returns the signed-in user's real teams and assigned Jira work
+        from Teamwork Graph (live), plus a team workload table of SAMPLE DATA deals.
       inputs:
         teamName:
           title: Team Name
@@ -80,7 +82,7 @@ modules:
           description: Optional team filter
     - key: get-deal-status
       name: Get Deal Status
-      function: resolver
+      function: getDealStatus
       actionVerb: GET
       description: Returns full status of a deal including stage, owner, blockers and
         handoff history.
@@ -91,11 +93,11 @@ modules:
           required: true
           description: The Jira issue key for the deal (e.g. REOOPS-1)
     - key: create-followup-task
-      name: Create Follow-up Task
-      function: resolver
-      actionVerb: CREATE
-      description: Creates a Jira follow-up task for a deal. Requires explicit user
-        authorization.
+      name: Draft Follow-up Task
+      function: createFollowupTask
+      actionVerb: GET
+      description: Drafts a follow-up task for a deal. Read-only; it never creates a
+        Jira issue. A human must create it.
       inputs:
         dealRef:
           title: Deal Reference
@@ -117,6 +119,16 @@ modules:
       handler: jira-admin-page.handler
     - key: resolver-2
       handler: jira-issue-panel.handler
+    - key: getStalledDeals
+      handler: actions.getStalledDeals
+    - key: getPendingHandoffs
+      handler: actions.getPendingHandoffs
+    - key: getTeamWorkload
+      handler: actions.getTeamWorkload
+    - key: getDealStatus
+      handler: actions.getDealStatus
+    - key: createFollowupTask
+      handler: actions.createFollowupTask
 resources:
   - key: main-custom-ui
     path: static/main-custom-ui/build
@@ -125,15 +137,15 @@ resources:
       entry-2: jira-issue-panel.html
 permissions:
   scopes:
-    - read:jira-work
-    - write:jira-work
-    - read:jira-user
-    - storage:app
-  
+    # Teamwork Graph (read-only, one scope per object type read)
+    - read:graph:issue:jira
+    - read:graph:user:atlassian
+    - read:graph:team:atlassian
+
 app:
   rovo:
     tag: dhr
-    description: Real estate brokerage operations copilot with Teamwork Graph intelligence
+    description: Read-only real estate brokerage operations copilot using Teamwork Graph
     keywords:
       - real-estate
       - brokerage

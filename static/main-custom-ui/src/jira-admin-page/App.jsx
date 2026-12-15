@@ -38,24 +38,62 @@ function HandoffBadge({ status }) {
   );
 }
 
+// Small pill that says where a block of data comes from.
+function SourceTag({ live }) {
+  return (
+    <span style={{
+      background: live ? '#00875A' : '#6B778C', color: 'white',
+      padding: '2px 8px', borderRadius: '10px', fontSize: '10px', fontWeight: 'bold'
+    }}>
+      {live ? 'Teamwork Graph (live)' : 'SAMPLE DATA'}
+    </span>
+  );
+}
+
+// Renders one live Teamwork Graph list, or its error. Errors are never hidden.
+function TwgList({ title, part, render }) {
+  if (!part) return null;
+  return (
+    <div style={{ marginBottom: '12px' }}>
+      <strong style={{ fontSize: '13px' }}>{title}</strong>
+      {part.status !== 'OK' ? (
+        <div style={{ color: '#BF2600', fontSize: '12px', marginTop: '4px' }}>
+          Teamwork Graph error: {part.error}
+          {(part.errors || []).map((e, i) => <div key={i}>• {e.message}</div>)}
+        </div>
+      ) : part.items.length === 0 ? (
+        <div style={{ color: '#6B778C', fontSize: '12px', marginTop: '4px' }}>None returned.</div>
+      ) : (
+        <ul style={{ margin: '4px 0 0 0', paddingLeft: '18px', fontSize: '13px' }}>
+          {part.items.map((item) => <li key={item.id}>{render(item)}</li>)}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export default function App() {
   const [stalledDeals, setStalledDeals] = useState([]);
   const [pendingHandoffs, setPendingHandoffs] = useState([]);
   const [teamWorkload, setTeamWorkload] = useState([]);
+  const [twg, setTwg] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const [activeTab, setActiveTab] = useState('stalled');
 
   useEffect(() => {
     Promise.all([
       invoke('get-stalled-deals', { days: '5' }),
       invoke('get-pending-handoffs', {}),
-      invoke('get-team-workload', {})
-    ]).then(([stalled, handoffs, workload]) => {
+      invoke('get-team-workload', {}),
+      invoke('get-twg-workload', {})
+    ]).then(([stalled, handoffs, workload, twgResult]) => {
+      setTwg(twgResult);
       setStalledDeals(stalled.deals || []);
       setPendingHandoffs(handoffs.handoffs || []);
       setTeamWorkload(workload.teams || []);
       setLoading(false);
-    }).catch(() => setLoading(false));
+    }).catch((e) => { setLoadError(String(e?.message || e)); setLoading(false); });
   }, []);
 
   if (loading) {
@@ -83,11 +121,14 @@ export default function App() {
         </p>
       </div>
 
+      {loadError && (
+        <p style={{ color: '#BF2600', fontSize: '13px' }}>Could not load data: {loadError}</p>
+      )}
       <div style={{ display: 'flex', gap: '12px', marginBottom: '24px', flexWrap: 'wrap' }}>
         {[
-          { label: 'Stalled', value: stalledDeals.length, color: '#FF5630' },
-          { label: 'Pending Handoffs', value: pendingHandoffs.length, color: '#FF8B00' },
-          { label: 'Teams', value: teamWorkload.length, color: '#0052CC' },
+          { label: 'Stalled (sample)', value: stalledDeals.length, color: '#FF5630' },
+          { label: 'Pending Handoffs (sample)', value: pendingHandoffs.length, color: '#FF8B00' },
+          { label: 'Teams (sample)', value: teamWorkload.length, color: '#0052CC' },
         ].map(card => (
           <div key={card.label} style={{
             flex: '1 1 140px', background: '#F4F5F7',
@@ -115,6 +156,8 @@ export default function App() {
           </button>
         ))}
       </div>
+
+      {activeTab !== 'workload' && <div style={{ marginBottom: '12px' }}><SourceTag /></div>}
 
       {activeTab === 'stalled' && (
         <div>
@@ -180,6 +223,28 @@ export default function App() {
 
       {activeTab === 'workload' && (
         <div>
+          <div style={{
+            background: '#E3FCEF', border: '1px solid #00875A',
+            borderRadius: '6px', padding: '16px', marginBottom: '20px'
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+              <strong>Your teams and assigned work</strong>
+              <SourceTag live />
+            </div>
+            {!twg ? (
+              <p style={{ fontSize: '12px' }}>No Teamwork Graph response.</p>
+            ) : twg.status === 'ERROR' && twg.error ? (
+              <p style={{ color: '#BF2600', fontSize: '12px' }}>Teamwork Graph error: {twg.error}</p>
+            ) : (
+              <>
+                <TwgList title="Teams you belong to" part={twg.teams} render={(t) => t.name} />
+                <TwgList title="Jira work assigned to you" part={twg.assignedWork}
+                  render={(w) => `${w.title} [${w.status}]`} />
+                <p style={{ fontSize: '11px', color: '#6B778C', margin: 0 }}>{twg.note}</p>
+              </>
+            )}
+          </div>
+          <div style={{ marginBottom: '12px' }}><SourceTag /> <span style={{ fontSize: '12px', color: '#6B778C' }}>Sample deal workload by team</span></div>
           {teamWorkload.map(team => (
             <div key={team.team} style={{
               background: '#FAFBFC', border: '1px solid #DFE1E6',
@@ -199,14 +264,11 @@ export default function App() {
               </div>
             </div>
           ))}
-          <p style={{ fontSize: '11px', color: '#97A0AF', marginTop: '16px', fontStyle: 'italic' }}>
-            Team relationships: illustrative data. Real Atlassian Teamwork Graph API integration in progress.
-          </p>
         </div>
       )}
 
       <p style={{ fontSize: '11px', color: '#97A0AF', marginTop: '24px', fontStyle: 'italic' }}>
-        DealHandoff Radar — Demo data only. All deals, names and properties are fictional. Engineering authority rests with the operations team.
+        DealHandoff Radar — SAMPLE DATA: all deals, names and properties are fictional. The app is read-only; people decide and act in Jira.
       </p>
     </div>
   );
