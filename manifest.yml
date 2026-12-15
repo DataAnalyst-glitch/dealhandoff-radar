@@ -12,7 +12,7 @@ modules:
         function: resolver-2
       viewportSize: medium
       title: Deal Intelligence
-      icon: https://developer.atlassian.com/platform/forge/images/issue-panel-icon.svg
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
   rovo:agent:
     - key: dealhandoff-agent
       name: Real Estate Operations Agent
