@@ -3,7 +3,7 @@
 // problems (e.g. "X is not a constructor") that pure-helper tests cannot see.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 
 const manifest = readFileSync(new URL('../manifest.yml', import.meta.url), 'utf8');
 const handlers = [...manifest.matchAll(/handler: ([\w-]+)\.(\w+)/g)].map((m) => ({ file: m[1], name: m[2] }));
@@ -49,4 +49,23 @@ test('every Rovo action handler named in the manifest is a function', async () =
   // surface as an ERROR, not throw).
   const out = await mod.getTeamWorkload({}, { principal: { accountId: 'acc-1' } });
   assert.equal(out.sampleDeals.dataLabel, 'SAMPLE DATA');
+});
+
+test('manifest: jira:issuePanel is wired to a real resource, resolver function and handler', () => {
+  const panel = manifest.split('  jira:issuePanel:\n')[1].split('\n  rovo:agent:')[0];
+  const field = (name) => (panel.match(new RegExp(`${name}: (.+)`)) || [])[1]?.trim();
+  assert.ok(field('key'), 'key');
+  assert.ok(field('title'), 'title (shown above the panel)');
+  assert.match(field('icon'), /^https:\/\/.+\.svg$/, 'icon is required by Forge');
+  // resource -> resources entry -> built HTML file exists
+  const [resKey, entryKey] = field('resource').split('/');
+  assert.ok(manifest.includes(`- key: ${resKey}`), 'resource key declared');
+  const html = (manifest.match(new RegExp(`${entryKey}: (\\S+\\.html)`)) || [])[1];
+  assert.ok(html, 'entry maps to an html file');
+  assert.ok(existsSync(new URL(`../static/main-custom-ui/build/${html}`, import.meta.url)), 'built html exists');
+  // resolver function -> function module -> handler export
+  const fn = (panel.match(/function: (\S+)/) || [])[1];
+  assert.match(manifest, new RegExp(`- key: ${fn}\\n\\s+handler: jira-issue-panel\\.handler`));
+  // No displayConditions: the panel is available on every issue.
+  assert.ok(!/displayConditions/.test(panel));
 });
