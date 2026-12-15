@@ -1,4 +1,4 @@
-import{a as e}from"./bundle-CPNYcgqb.js";var t=e(((e,t)=>{var n;console.info(`
+import{a as e}from"./bundle-dakgexUj.js";var t=e(((e,t)=>{var n;console.info(`
 IFRAME-RESIZER
 
 Iframe-Resizer 5 is now available via the following two packages:
