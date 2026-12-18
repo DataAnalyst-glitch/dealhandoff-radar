@@ -1,6 +1,6 @@
 # DealHandoff Radar
 
-**Demo video:** https://youtu.be/_VbN7mEWnM4
+**Demo video:** https://youtu.be/AVgYhLar7-Y (4:17, with captions provided: docs/demo.srt). It shows the live Control Center and its three tabs, the Deal Intelligence panel, the install and Load sample deals step, and the Rovo agent answering three questions, then humans decide, the Atlassian products used, and the impact. No write action is run in it.
 
 License: [MIT](LICENSE)
 
