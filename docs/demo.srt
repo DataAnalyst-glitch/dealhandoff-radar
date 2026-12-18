@@ -1,0 +1,342 @@
+1
+00:00:00,400 --> 00:00:01,787
+Three deals went cold.
+
+2
+00:00:02,017 --> 00:00:03,130
+Nobody noticed.
+
+3
+00:00:04,280 --> 00:00:08,495
+DealHandoff Radar. A Jira app that makes
+the handoff gap visible.
+
+4
+00:00:09,640 --> 00:00:12,733
+A real estate deal rarely fails in one big
+moment.
+
+5
+00:00:12,962 --> 00:00:15,170
+It slips in the gap between teams.
+
+6
+00:00:15,397 --> 00:00:18,425
+Sales sends a handoff, legal never accepts
+it,
+
+7
+00:00:18,561 --> 00:00:22,631
+the closing date passes, and nobody
+notices until the client calls.
+
+8
+00:00:23,760 --> 00:00:27,193
+It reads by default. It writes only after
+you confirm.
+
+9
+00:00:27,421 --> 00:00:30,605
+And it never accepts or closes a deal or a
+handoff.
+
+10
+00:00:30,832 --> 00:00:32,389
+People make every decision.
+
+11
+00:00:33,560 --> 00:00:37,134
+Install the app on a Jira Cloud site and
+accept the permissions.
+
+12
+00:00:37,364 --> 00:00:40,001
+Then open Apps, Real Estate Operations
+Hub.
+
+13
+00:00:40,229 --> 00:00:44,532
+A deal is just a Jira issue labelled deal,
+and a handoff is an issue labelled
+
+14
+00:00:44,552 --> 00:00:46,915
+handoff, so there is nothing to import.
+
+15
+00:00:47,143 --> 00:00:50,444
+This is our Forge demo site, running the
+production version.
+
+16
+00:00:51,600 --> 00:00:56,242
+On a site with no deals, the Control
+Center offers a Load sample deals button.
+
+17
+00:00:56,472 --> 00:01:00,606
+You pick a project and confirm, and the
+app creates about eighteen fictional
+
+18
+00:01:00,626 --> 00:01:04,317
+deals, handoffs and blockers as ordinary
+Jira issues.
+
+19
+00:01:04,545 --> 00:01:06,479
+Running it again creates nothing new.
+
+20
+00:01:06,706 --> 00:01:10,723
+We loaded this demo site with the same
+code, using our seed script.
+
+21
+00:01:11,880 --> 00:01:13,358
+This is the Control Center.
+
+22
+00:01:13,588 --> 00:01:17,149
+Everything here is read live from Jira, as
+the signed-in user,
+
+23
+00:01:17,299 --> 00:01:18,933
+and the green badge says so.
+
+24
+00:01:19,161 --> 00:01:23,191
+The Stalled Deals tab lists open deals
+with no update for seven days,
+
+25
+00:01:23,327 --> 00:01:25,066
+or whose closing date has passed.
+
+26
+00:01:25,294 --> 00:01:28,855
+Each one shows why, who owns it, its
+handoff status,
+
+27
+00:01:28,913 --> 00:01:30,509
+and a suggested next step.
+
+28
+00:01:31,640 --> 00:01:35,293
+Pending Handoffs lists handoff issues
+still waiting to be accepted,
+
+29
+00:01:35,481 --> 00:01:39,720
+with the deal they belong to, any blocker,
+such as these buyer documents,
+
+30
+00:01:39,882 --> 00:01:41,074
+and what to do next.
+
+31
+00:01:42,210 --> 00:01:44,326
+Team Workload uses Teamwork Graph.
+
+32
+00:01:44,556 --> 00:01:47,518
+This box is labelled Teamwork Graph, live.
+
+33
+00:01:47,746 --> 00:01:50,370
+It is the Jira work assigned to the
+signed-in user,
+
+34
+00:01:50,532 --> 00:01:54,250
+fetched through the Teamwork Graph API
+with read-only permissions.
+
+35
+00:01:54,478 --> 00:01:58,195
+If a call fails, the label turns to error
+and shows the message.
+
+36
+00:01:58,423 --> 00:02:00,370
+We never fall back to made-up data.
+
+37
+00:02:01,530 --> 00:02:05,494
+Open any deal issue and the Deal
+Intelligence panel shows the same picture
+
+38
+00:02:05,514 --> 00:02:10,419
+in context. This deal is stalled, its
+closing date passed six days ago,
+
+39
+00:02:10,542 --> 00:02:12,346
+and it is blocked by another issue.
+
+40
+00:02:13,490 --> 00:02:17,156
+Further down, linked and blocking work
+comes from Teamwork Graph,
+
+41
+00:02:17,370 --> 00:02:20,229
+again labelled live, and lists the
+blocking issue.
+
+42
+00:02:21,370 --> 00:02:25,960
+Now the Real Estate Operations Agent, in
+Rovo chat on the production install.
+
+43
+00:02:26,190 --> 00:02:29,113
+First question: which deals are stalled
+right now,
+
+44
+00:02:29,211 --> 00:02:33,736
+and why? It answers from live Jira data,
+with the closing date reason,
+
+45
+00:02:33,911 --> 00:02:36,626
+the owner and the handoff status for each
+deal,
+
+46
+00:02:36,854 --> 00:02:38,280
+and a recommended next step.
+
+47
+00:02:39,450 --> 00:02:44,183
+Second: analyze the risk for one deal, and
+show its linked or blocking work from
+
+48
+00:02:44,203 --> 00:02:47,727
+Teamwork Graph. The agent returns a high
+risk level,
+
+49
+00:02:47,851 --> 00:02:51,503
+with the reasons: the closing date passed,
+an open blocker,
+
+50
+00:02:51,666 --> 00:02:53,066
+and a handoff still waiting.
+
+51
+00:02:53,293 --> 00:02:55,618
+It lists the linked work from Teamwork
+Graph.
+
+52
+00:02:55,845 --> 00:02:59,237
+Then it offers to create a follow-up task,
+and waits for you.
+
+53
+00:02:59,465 --> 00:03:03,170
+In this recording we did not confirm it,
+so no write was run.
+
+54
+00:03:04,330 --> 00:03:06,915
+Third: where are our handoff bottlenecks?
+
+55
+00:03:07,145 --> 00:03:11,408
+The agent shows which owner and which
+stage hold the most stalled or pending
+
+56
+00:03:11,428 --> 00:03:14,417
+handoffs, and flags a deal that has no
+owner.
+
+57
+00:03:15,570 --> 00:03:20,592
+Humans decide. The agent has seven actions
+that only read or analyze,
+
+58
+00:03:20,676 --> 00:03:23,704
+and two that write: create one follow-up
+task,
+
+59
+00:03:23,892 --> 00:03:28,300
+or add one comment. Rovo asks you to
+confirm before either one runs,
+
+60
+00:03:28,411 --> 00:03:32,350
+and the app never accepts, moves or closes
+a deal or a handoff.
+
+61
+00:03:32,577 --> 00:03:35,631
+We tested the write actions live on an
+earlier version.
+
+62
+00:03:35,859 --> 00:03:37,779
+In this recording, none were run.
+
+63
+00:03:38,930 --> 00:03:40,994
+Four Atlassian products do the work.
+
+64
+00:03:41,224 --> 00:03:45,436
+Jira is the system of record: deals and
+handoffs are plain issues.
+
+65
+00:03:45,664 --> 00:03:48,861
+Rovo is the conversation layer, with a
+custom agent.
+
+66
+00:03:49,088 --> 00:03:53,079
+Teamwork Graph supplies assigned work and
+linked work for the signed-in user,
+
+67
+00:03:53,307 --> 00:03:56,843
+read-only. And Forge hosts it all, running
+as the user,
+
+68
+00:03:56,875 --> 00:03:59,251
+with no external calls and no storage.
+
+69
+00:04:00,410 --> 00:04:01,719
+The impact is simple.
+
+70
+00:04:01,949 --> 00:04:06,785
+Missed handoffs become visible early, and
+a follow-up takes one confirmation instead
+
+71
+00:04:06,805 --> 00:04:08,257
+of a hunt for context.
+
+72
+00:04:08,485 --> 00:04:10,979
+We make no claim about time or money
+saved.
+
+73
+00:04:12,130 --> 00:04:15,921
+DealHandoff Radar. See the gap, then let a
+human close it.
+
