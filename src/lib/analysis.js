@@ -3,7 +3,8 @@
 // the same inputs always give the same answer, and every reason is listed.
 // ============================================================
 
-// Deal risk scoring. Each rule adds points and records a human-readable reason.
+// Deal risk scoring. `deal` is a deal built from Jira (see deals.js).
+// Each rule adds points and records a human-readable reason.
 // Thresholds: score >= 6 HIGH, >= 3 MEDIUM, otherwise LOW.
 export function scoreDealRisk(deal, linkedWork) {
   let score = 0;
@@ -11,31 +12,35 @@ export function scoreDealRisk(deal, linkedWork) {
 
   if (deal.daysStalled >= 7) {
     score += 3;
-    reasons.push(`Stalled for ${deal.daysStalled} days (7+ days).`);
+    reasons.push(`No Jira update for ${deal.daysStalled} days (7+ days).`);
   } else if (deal.daysStalled >= 4) {
     score += 2;
-    reasons.push(`No progress for ${deal.daysStalled} days (4-6 days).`);
+    reasons.push(`No Jira update for ${deal.daysStalled} days (4-6 days).`);
+  }
+
+  if (deal.daysOverdue > 0) {
+    score += 2;
+    reasons.push(`Closing date ${deal.dueDate} passed ${deal.daysOverdue} day(s) ago.`);
   }
 
   if (deal.blockers.length > 0) {
     score += Math.min(deal.blockers.length, 3);
-    reasons.push(`${deal.blockers.length} pending blocker(s): ${deal.blockers.join('; ')}.`);
+    reasons.push(
+      `${deal.blockers.length} open blocker(s): ${deal.blockers.map((b) => `${b.key} ${b.title}`).join('; ')}.`
+    );
   }
 
-  if (deal.handoffStatus === 'NOT_READY') {
+  if (deal.handoffStatus === 'AWAITING_ACCEPTANCE') {
     score += 2;
-    reasons.push('Handoff is NOT_READY.');
-  } else if (deal.handoffStatus === 'AWAITING_ACCEPTANCE') {
-    score += 2;
-    reasons.push('Handoff was sent and is still awaiting acceptance.');
-  } else if (deal.handoffStatus === 'SENT') {
+    reasons.push('A handoff was sent and is still awaiting acceptance.');
+  } else if (deal.handoffStatus === 'NO_HANDOFF' && deal.statusCategory === 'indeterminate') {
     score += 1;
-    reasons.push('Handoff was sent but not yet accepted.');
+    reasons.push('The deal is in progress but has no handoff linked to it.');
   }
 
-  if (!deal.owner) {
+  if (!deal.assignee) {
     score += 2;
-    reasons.push('Deal has no owner.');
+    reasons.push('Deal has no owner (unassigned in Jira).');
   }
 
   // Live graph input is optional: only count it when the graph answered.
@@ -52,19 +57,19 @@ export function scoreDealRisk(deal, linkedWork) {
   return { level, score, reasons };
 }
 
-// Counts stalled (>= 7 days) and pending-handoff deals per key (team or stage).
+// Counts stalled and pending-handoff deals per key (owner or stage).
 export function countHolds(deals, keyOf) {
   const rows = {};
   for (const d of deals) {
     const key = keyOf(d) || 'Unassigned';
     if (!rows[key]) rows[key] = { name: key, stalled: 0, pendingHandoff: 0, total: 0, deals: [] };
     const stalled = d.status === 'STALLED';
-    const pending = d.handoffStatus === 'SENT' || d.handoffStatus === 'AWAITING_ACCEPTANCE';
+    const pending = d.handoffStatus === 'AWAITING_ACCEPTANCE';
     if (stalled) rows[key].stalled++;
     if (pending) rows[key].pendingHandoff++;
     if (stalled || pending) {
       rows[key].total++;
-      rows[key].deals.push(d.id);
+      rows[key].deals.push(d.key);
     }
   }
   // Highest total first; name breaks ties so the order is stable.

@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createActions } from '../src/lib/actions-core.js';
+import { OPEN_DEALS_JQL, HANDOFFS_JQL } from '../src/lib/deals.js';
+import { issue, isBlockedBy, relatesTo } from './support/jira-fixtures.js';
 
 const CLOUD = '11111111-2222-3333-4444-555555555555';
 const ok = (body) => ({ status: 200, ok: true, json: async () => body });
@@ -14,10 +16,33 @@ const fakeTwg = async (query) =>
 // Fake Jira client: records every call so tests can assert on exactly what is sent.
 const jiraCalls = [];
 let jiraReply = () => ok({ id: '10001', key: 'SCRUM-9', fields: { summary: 's' } });
+
+// Deals and handoffs as Jira would return them (never the app's own data).
+const deal1 = issue('DH-1', 'Plot 42', { category: 'indeterminate', assignee: 'Priya', due: '2026-12-10', updated: '2026-12-05T10:00:00.000+0000', links: [isBlockedBy('DH-9', 'new', 'KYC pending')] });
+const deal3 = issue('DH-3', 'Villa 7', { category: 'indeterminate', assignee: 'Anita', due: '2027-03-01' });
+const handoff = issue('DH-5', 'Handoff to Legal', { category: 'new', assignee: 'Lena', labels: ['handoff'], links: [relatesTo('DH-1')] });
+const handoffJql = (k) => `labels = "handoff" AND (parent = "${k}" OR issue in linkedIssues("${k}"))`;
+const SEARCH = {
+  [OPEN_DEALS_JQL]: [deal1, deal3],
+  [HANDOFFS_JQL]: [handoff],
+  'key = "DH-1" AND labels = "deal"': [deal1],
+  'key = "DH-3" AND labels = "deal"': [deal3],
+  [handoffJql('DH-1')]: [handoff],
+  [handoffJql('DH-3')]: []
+};
+
+// Search calls are answered from SEARCH; everything else goes to `jiraReply` (so tests can force failures).
 const fakeJira = async (path, options = {}) => {
-  jiraCalls.push({ path, method: options.method || 'GET', body: options.body ? JSON.parse(options.body) : null });
+  const body = options.body ? JSON.parse(options.body) : null;
+  jiraCalls.push({ path, method: options.method || 'GET', body });
+  if (path === '/rest/api/3/search/jql') {
+    if (jiraReply.searchFails) return { ok: false, status: 500, json: async () => ({}) };
+    return ok({ issues: SEARCH[body.jql] || [], isLast: true });
+  }
   return jiraReply(path, options);
 };
+// Calls that are not read-only searches.
+const nonSearch = () => jiraCalls.filter((c) => c.path !== '/rest/api/3/search/jql');
 const actions = createActions(fakeTwg, fakeJira);
 const ctx = { principal: { accountId: 'acc-1' }, cloudId: CLOUD };
 const reset = () => { jiraCalls.length = 0; jiraReply = () => ok({ id: '10001', key: 'SCRUM-9', fields: { summary: 's' } }); };
@@ -25,21 +50,58 @@ const reset = () => { jiraCalls.length = 0; jiraReply = () => ok({ id: '10001', 
 test('every action is a (payload, context) function that works without functionKey', async () => {
   for (const [name, fn] of Object.entries(actions)) {
     assert.equal(typeof fn, 'function', name);
-    const out = await fn({ dealRef: 'REOOPS-1', dealId: 'REOOPS-1', issueKey: 'SCRUM-1', comment: 'x' }, ctx);
+    const out = await fn({ dealRef: 'DH-1', dealId: 'DH-1', issueKey: 'SCRUM-1', comment: 'x' }, ctx);
     assert.equal(typeof out, 'object', name);
   }
 });
 
-test('get-team-workload is Teamwork Graph backed and keeps sample data separate', async () => {
+test('get-stalled-deals / get-pending-handoffs read Jira and are labelled Jira (live)', async () => {
+  reset();
+  const stalled = await actions.getStalledDeals({}, ctx);
+  assert.equal(stalled.dataLabel, 'Jira (live)');
+  assert.deepEqual(stalled.deals.map((d) => d.dealRef), ['DH-1']);
+  assert.ok(!JSON.stringify(stalled).includes('SAMPLE'), 'no sample data on a runtime path');
+  const pending = await actions.getPendingHandoffs({}, ctx);
+  assert.deepEqual(pending.handoffs.map((h) => h.handoffKey), ['DH-5']);
+  assert.ok(jiraCalls.every((c) => c.path === '/rest/api/3/search/jql'), 'reads only');
+});
+
+test('a Jira failure is returned as (error), never as sample or empty data', async () => {
+  reset();
+  jiraReply.searchFails = true;
+  for (const call of [actions.getStalledDeals({}, ctx), actions.getPendingHandoffs({}, ctx), actions.getDealStatus({ dealRef: 'DH-1' }, ctx)]) {
+    const r = await call;
+    assert.equal(r.status, 'ERROR');
+    assert.equal(r.dataLabel, 'Jira (error)');
+  }
+  jiraReply = () => ok({});
+});
+
+test('get-deal-status reads one deal from Jira with its blockers and handoffs', async () => {
+  reset();
+  const r = await actions.getDealStatus({ dealRef: 'dh-1' }, ctx);
+  assert.equal(r.dealRef, 'DH-1');
+  assert.equal(r.owner, 'Priya');
+  assert.deepEqual(r.blockers, ['DH-9: KYC pending']);
+  assert.equal(r.handoffStatus, 'AWAITING_ACCEPTANCE');
+  assert.equal(r.dataLabel, 'Jira (live)');
+  assert.equal((await actions.getDealStatus({ dealRef: 'DH-404' }, ctx)).status, 'NOT_FOUND');
+});
+
+test('get-team-workload is Teamwork Graph backed and keeps Jira deals separate', async () => {
+  reset();
   const r = await actions.getTeamWorkload({}, ctx);
   assert.equal(r.teamworkGraph.dataLabel, 'Teamwork Graph (live)');
   assert.equal(r.teamworkGraph.teams.items[0].name, 'Sales');
-  assert.equal(r.sampleDeals.dataLabel, 'SAMPLE DATA');
+  assert.equal(r.dealWorkload.dataLabel, 'Jira (live)');
+  assert.deepEqual(r.dealWorkload.owners.map((o) => o.owner), ['Anita', 'Priya']);
 });
 
-test('get-team-workload without a user reports an error instead of sample data', async () => {
+test('get-team-workload without a user reports a Teamwork Graph error but still returns Jira deals', async () => {
+  reset();
   const r = await actions.getTeamWorkload({}, {});
   assert.equal(r.teamworkGraph.status, 'ERROR');
+  assert.equal(r.dealWorkload.dataLabel, 'Jira (live)');
 });
 
 test('get-linked-work looks up the issue id then queries Teamwork Graph (live)', async () => {
@@ -68,18 +130,18 @@ test('get-linked-work rejects bad keys and reports lookup failures as (error)', 
   assert.equal(r.status, 'ERROR');
 });
 
-test('analyze-deal-risk is deterministic, labels sample data and never hides a graph error', async () => {
+test('analyze-deal-risk is deterministic, reads the deal from Jira and never hides a graph error', async () => {
   reset();
   jiraReply = () => ({ ok: false, status: 404, json: async () => ({}) });
-  const r = await actions.analyzeDealRisk({ dealId: 'reoops-4' }, ctx);
+  const r = await actions.analyzeDealRisk({ dealId: 'dh-1' }, ctx);
   assert.equal(r.riskLevel, 'HIGH');
   assert.ok(r.reasons.length >= 3);
-  assert.equal(r.suggestedNextStep, 'Book registration appointment at sub-registrar office');
-  assert.equal(r.sources.deal.dataLabel, 'SAMPLE DATA');
+  assert.match(r.suggestedNextStep, /Closing date passed/);
+  assert.equal(r.sources.deal.dataLabel, 'Jira (live)');
   assert.equal(r.sources.linkedWork.dataLabel, 'Teamwork Graph (error)');
-  assert.deepEqual(jiraCalls.map((c) => c.method), ['GET'], 'analysis never writes');
-  assert.equal((await actions.analyzeDealRisk({ dealId: 'REOOPS-3' }, ctx)).riskLevel, 'LOW');
-  assert.equal((await actions.analyzeDealRisk({ dealId: 'NOPE' }, ctx)).status, 'NOT_FOUND');
+  assert.deepEqual(nonSearch().map((c) => c.method), ['GET'], 'analysis never writes');
+  assert.equal((await actions.analyzeDealRisk({ dealId: 'DH-3' }, ctx)).riskLevel, 'LOW');
+  assert.equal((await actions.analyzeDealRisk({ dealId: 'NOPE-1' }, ctx)).status, 'NOT_FOUND');
 });
 
 test('analyze-deal-risk adds live open linked work to the score', async () => {
@@ -88,55 +150,59 @@ test('analyze-deal-risk adds live open linked work to the score', async () => {
     async () => ok({ data: { jiraWorkItemHierarchy: { edges: [{ node: { __typename: 'JiraWorkItem', id: 'i', key: 'A-1', summary: 's', status: { name: 'To Do' } } }] } } }),
     fakeJira
   );
-  const r = await twg.analyzeDealRisk({ dealId: 'REOOPS-3' }, ctx);
-  assert.equal(r.riskScore, 1);
+  const r = await twg.analyzeDealRisk({ dealId: 'DH-3' }, ctx);
+  // 1 point: in progress without a linked handoff; +1: one open linked work item from Teamwork Graph
+  assert.equal(r.riskScore, 2);
   assert.equal(r.sources.linkedWork.dataLabel, 'Teamwork Graph (live)');
 });
 
-test('analyze-handoff-bottlenecks combines sample holds with live assigned work', async () => {
+test('analyze-handoff-bottlenecks combines Jira holds with live assigned work', async () => {
   reset();
   const r = await actions.analyzeBottlenecks({}, ctx);
-  assert.equal(r.sampleDeals.dataLabel, 'SAMPLE DATA');
-  assert.ok(r.sampleDeals.topTeam.total >= 1);
-  assert.ok(r.sampleDeals.topStage.total >= 1);
+  assert.equal(r.jiraDeals.dataLabel, 'Jira (live)');
+  assert.equal(r.jiraDeals.openDeals, 2);
+  assert.equal(r.jiraDeals.topOwner.name, 'Priya');
+  assert.ok(r.jiraDeals.topStage.total >= 1);
   assert.equal(r.teamworkGraph.dataLabel, 'Teamwork Graph (live)');
   const noUser = await actions.analyzeBottlenecks({}, {});
   assert.equal(noUser.teamworkGraph.dataLabel, 'Teamwork Graph (error)');
-  assert.equal(noUser.sampleDeals.dataLabel, 'SAMPLE DATA');
-  assert.equal(jiraCalls.length, 0);
+  assert.equal(noUser.jiraDeals.dataLabel, 'Jira (live)');
+  assert.equal(nonSearch().length, 0);
 });
 
-test('create-follow-up-task creates exactly one labelled Task, default project SCRUM', async () => {
+test('create-follow-up-task creates exactly one labelled Task, by default in the deal\'s own project', async () => {
   reset();
-  const r = await actions.createFollowUpTask({ dealRef: 'REOOPS-2' }, ctx);
+  const r = await actions.createFollowUpTask({ dealRef: 'DH-1' }, ctx);
   assert.equal(r.status, 'CREATED');
   assert.equal(r.issueKey, 'SCRUM-9');
-  assert.equal(jiraCalls.length, 1);
-  const [call] = jiraCalls;
+  const writes = nonSearch();
+  assert.equal(writes.length, 1);
+  const [call] = writes;
   assert.equal(call.method, 'POST');
   assert.equal(call.path, '/rest/api/3/issue');
-  assert.equal(call.body.fields.project.key, 'SCRUM');
+  assert.equal(call.body.fields.project.key, 'DH', 'the deal key DH-1 lives in project DH: no hard-coded project');
   assert.equal(call.body.fields.issuetype.name, 'Task');
   assert.deepEqual(call.body.fields.labels, ['dealhandoff']);
-  assert.match(JSON.stringify(call.body.fields.description), /Send agreement draft to legal for review/);
+  assert.match(JSON.stringify(call.body.fields.description), /Closing date passed/);
   assert.deepEqual(Object.keys(call.body.fields).sort(), ['description', 'issuetype', 'labels', 'project', 'summary']);
 });
 
-test('create-follow-up-task honours a named project and rejects bad input without calling Jira', async () => {
+test('create-follow-up-task honours a named project and rejects bad input without writing', async () => {
   reset();
-  await actions.createFollowUpTask({ dealRef: 'REOOPS-1', projectKey: 'ops', summary: 'Chase KYC' }, ctx);
-  assert.equal(jiraCalls[0].body.fields.project.key, 'OPS');
-  assert.equal(jiraCalls[0].body.fields.summary, 'Chase KYC');
+  await actions.createFollowUpTask({ dealRef: 'DH-3', projectKey: 'ops', summary: 'Chase KYC' }, ctx);
+  assert.equal(nonSearch()[0].body.fields.project.key, 'OPS');
+  assert.equal(nonSearch()[0].body.fields.summary, 'Chase KYC');
   reset();
-  assert.equal((await actions.createFollowUpTask({ dealRef: 'REOOPS-1', projectKey: 'bad key!' }, ctx)).status, 'ERROR');
+  assert.equal((await actions.createFollowUpTask({ dealRef: 'DH-1', projectKey: 'bad key!' }, ctx)).status, 'ERROR');
   assert.equal((await actions.createFollowUpTask({ dealRef: 'NOPE-1' }, ctx)).status, 'ERROR');
-  assert.equal(jiraCalls.length, 0);
+  assert.equal((await actions.createFollowUpTask({ dealRef: 'x" OR 1=1' }, ctx)).status, 'ERROR');
+  assert.equal(nonSearch().length, 0);
 });
 
 test('create-follow-up-task reports a Jira refusal honestly', async () => {
   reset();
   jiraReply = () => ({ ok: false, status: 403, json: async () => ({ errorMessages: ['No permission'] }) });
-  const r = await actions.createFollowUpTask({ dealRef: 'REOOPS-1' }, ctx);
+  const r = await actions.createFollowUpTask({ dealRef: 'DH-1' }, ctx);
   assert.equal(r.status, 'ERROR');
   assert.equal(r.httpStatus, 403);
   assert.match(r.message, /Nothing was changed/);
@@ -190,6 +256,8 @@ test('manifest: actions, verbs, handlers and scopes match the safety contract', 
   assert.deepEqual(scopes.sort(), ['read:graph:issue:jira', 'read:graph:team:atlassian', 'read:graph:user:atlassian', 'read:jira-work', 'write:jira-work']);
   // the agent prompt must demand confirmation
   assert.match(manifest, /explicit confirmation/);
+  // Jira is the source of truth: the manifest no longer talks about sample data or a hard-coded project
+  assert.ok(!/REOOPS-|SCRUM|SAMPLE DATA/.test(manifest));
 });
 
 // ---- cloudId fallback chain (Rovo does not reliably pass context.cloudId) ----
@@ -201,6 +269,7 @@ function chainActions(tenant) {
   const seen = { ari: null, paths: [] };
   const jira = async (path) => {
     seen.paths.push(path);
+    if (path === '/rest/api/3/search/jql') return ok({ issues: [issue('SCRUM-1', 'A deal', { category: 'indeterminate', assignee: 'Ann' })], isLast: true });
     return path === '/_edge/tenant_info' ? tenant() : ISSUE_OK;
   };
   const twg = async (q, v) => { seen.ari = v.workItemAri; return graphOk; };
@@ -248,10 +317,10 @@ test('cloudId error path: every fallback fails -> (error) with a clear reason, n
 
 test('analyze-deal-risk uses the same cloudId fallback and reports the reason when it fails', async () => {
   const good = chainActions(() => ok({ cloudId: CLOUD }));
-  const a = await good.acts.analyzeDealRisk({ dealId: 'REOOPS-3' }, {});
+  const a = await good.acts.analyzeDealRisk({ dealId: 'SCRUM-1' }, {});
   assert.equal(a.sources.linkedWork.dataLabel, 'Teamwork Graph (live)');
   const bad = chainActions(() => ({ ok: false, status: 403, json: async () => ({}) }));
-  const b = await bad.acts.analyzeDealRisk({ dealId: 'REOOPS-3' }, {});
+  const b = await bad.acts.analyzeDealRisk({ dealId: 'SCRUM-1' }, {});
   assert.equal(b.sources.linkedWork.dataLabel, 'Teamwork Graph (error)');
   assert.match(b.sources.linkedWork.error, /HTTP 403/);
   assert.ok(b.riskLevel, 'analysis still returns a result');

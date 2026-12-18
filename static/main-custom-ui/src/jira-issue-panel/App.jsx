@@ -30,7 +30,7 @@ export default function App() {
     view.getContext().then(ctx => {
       const key = ctx?.extension?.issue?.key || '';
       setIssueKey(key);
-      // Sample deal details (matched by issue key) and LIVE Teamwork Graph linked work.
+      // Deal details read from Jira (the issue, or the deal a handoff belongs to) and Teamwork Graph linked work.
       return Promise.all([
         invoke('get-deal-status', { dealRef: key }),
         invoke('get-twg-linked-work', {})
@@ -74,11 +74,13 @@ export default function App() {
     return <div style={{ padding: '16px', color: '#BF2600', fontSize: '13px' }}>Could not load: {loadError}</div>;
   }
 
-  if (!deal || deal.status === 'NOT_FOUND') {
+  if (!deal || deal.status === 'NOT_FOUND' || deal.status === 'ERROR') {
     return (
       <div style={{ padding: '16px' }}>
-        <p style={{ color: '#6B778C', fontSize: '13px' }}>
-          No SAMPLE DATA deal matches {issueKey}. Sample deals are REOOPS-1 to REOOPS-5.
+        <p style={{ color: deal && deal.status === 'ERROR' ? '#BF2600' : '#6B778C', fontSize: '13px' }}>
+          {deal && deal.status === 'ERROR'
+            ? `Jira error: ${deal.error}`
+            : `${issueKey} is not a deal. Add the label "deal" to this issue to see deal intelligence here.`}
         </p>
         {linkedBlock}
       </div>
@@ -93,7 +95,7 @@ export default function App() {
           <StatusBadge status={deal.status} />
         </div>
         <p style={{ color: '#6B778C', fontSize: '12px', margin: '4px 0 0 0' }}>
-          {deal.title}
+          {deal.title}{deal.viaHandoff ? ` (deal of handoff ${deal.viaHandoff})` : ''}
         </p>
       </div>
 
@@ -108,17 +110,23 @@ export default function App() {
             <strong>{deal.owner}</strong>
           </div>
           <div>
-            <span style={{ color: '#6B778C' }}>Team: </span>
-            <strong>{deal.team}</strong>
+            <span style={{ color: '#6B778C' }}>Closing: </span>
+            <strong>{deal.dueDate || 'not set'}</strong>
           </div>
           <div>
-            <span style={{ color: '#6B778C' }}>Stalled: </span>
-            <strong style={{ color: deal.daysStalled > 5 ? '#FF5630' : '#36B37E' }}>
-              {deal.daysStalled} days
+            <span style={{ color: '#6B778C' }}>Last update: </span>
+            <strong style={{ color: deal.stalledReasons.length > 0 ? '#FF5630' : '#36B37E' }}>
+              {deal.daysStalled} days ago
             </strong>
           </div>
         </div>
       </div>
+
+      {deal.stalledReasons?.length > 0 && (
+        <div style={{ marginBottom: '12px', fontSize: '13px', color: '#FF5630' }}>
+          🕒 {deal.stalledReasons.join(' · ')}
+        </div>
+      )}
 
       {deal.blockers?.length > 0 && (
         <div style={{ marginBottom: '12px' }}>
@@ -139,7 +147,7 @@ export default function App() {
       <div style={{ fontSize: '11px', color: '#97A0AF', borderTop: '1px solid #DFE1E6', paddingTop: '8px', marginTop: '8px' }}>
         Handoff: {deal.handoffStatus} · Last activity: {new Date(deal.lastActivity).toLocaleDateString()}
         <br />
-        <em>SAMPLE DATA: all deals and names are fictional.</em>
+        <em>{deal.dataLabel}: read from Jira as you.</em>
       </div>
       {linkedBlock}
     </div>

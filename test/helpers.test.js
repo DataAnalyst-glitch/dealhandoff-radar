@@ -1,10 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  getStalledDeals, getPendingHandoffs, getSampleTeamWorkload,
-  getDealStatus, SAMPLE_LABEL
-} from '../src/lib/sample-data.js';
-import {
   buildUserAri, buildIssueAri, extractNodes, runTwgQuery,
   fetchMyWorkload, fetchLinkedWork, toWorkItems, toTeams
 } from '../src/lib/twg.js';
@@ -12,28 +8,6 @@ import {
 // A fake fetch-style response, like the one api.asUser().requestTeamworkGraph returns.
 const fakeResponse = (body, status = 200) => ({
   status, ok: status >= 200 && status < 300, json: async () => body
-});
-
-test('sample responses are always labelled SAMPLE DATA', () => {
-  for (const r of [getStalledDeals(5), getPendingHandoffs(), getSampleTeamWorkload(), getDealStatus('REOOPS-1')]) {
-    assert.equal(r.dataLabel, SAMPLE_LABEL);
-  }
-});
-
-test('getStalledDeals honours the day threshold and defaults to 7', () => {
-  assert.equal(getStalledDeals().threshold, 7);
-  assert.deepEqual(getStalledDeals(7).deals.map((d) => d.dealRef), ['REOOPS-1', 'REOOPS-4']);
-  assert.equal(getStalledDeals('abc').threshold, 7);
-});
-
-test('getPendingHandoffs returns only SENT / AWAITING_ACCEPTANCE and filters by stage', () => {
-  assert.equal(getPendingHandoffs().pendingCount, 2);
-  assert.equal(getPendingHandoffs('legal').pendingCount, 1);
-});
-
-test('getDealStatus finds deals case-insensitively and reports unknown ones', () => {
-  assert.equal(getDealStatus('reoops-3').stage, 'Site Visit');
-  assert.equal(getDealStatus('NOPE-1').status, 'NOT_FOUND');
 });
 
 test('ARI builders', () => {
