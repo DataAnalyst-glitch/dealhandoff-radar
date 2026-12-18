@@ -11,3 +11,7 @@ tools/video/audio6/
 tools/video/clips6/
 tools/video/c6/
 tools/video/sweep6/
+tools/video/audio7/
+tools/video/clips7/
+tools/video/check7/
+tools/video/__pycache__/
