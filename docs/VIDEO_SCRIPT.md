@@ -1,8 +1,8 @@
-# Video script (v7, 4:34)
+# Video script (v8, 4:41)
 
-Public video (v7, 4:35): https://youtu.be/HzvtavNgt1I. Captions: `docs/demo.srt` (matches v7). The earlier version (v6) is unlisted on YouTube.
+Public video (v7, 4:35, before the Teamwork Graph chapter): https://youtu.be/HzvtavNgt1I. v8 (4:41) adds a dedicated Teamwork Graph chapter; it is built but not uploaded yet. Captions: `docs/demo.srt` now matches v8.
 
-Built by `tools/video/build_video.py` from the slide list in that file (the narration below is copied from it). Output: `DealHandoff_Radar_demo_v7.mp4`. Subtitles: `docs/demo.srt`.
+Built by `tools/video/build_video.py` from the slide list in that file (the narration below is copied from it). Output: `DealHandoff_Radar_demo_v8.mp4`. Subtitles: `docs/demo.srt`.
 
 ## Look
 - Brand gradient (teal, blue, violet), white outlined titles, yellow accent, product pills (Jira orange, Rovo pink, Teamwork Graph green), as on the YouTube thumbnail.
@@ -19,69 +19,81 @@ Built by `tools/video/build_video.py` from the slide list in that file (the narr
 - v7: the old third Rovo answer (rovo3) was replaced by a live team-bottleneck answer. In it, the agent reports a tie across 10 teams because one owner belongs to all of them; the narration says so and reads no counts beyond what is on screen. Capacity is called "a suggestion only"; it is not a reassignment.
 - v7 screens are cropped to the app area so the text is readable; the bottom 170 px stay empty even at the end of the slow zoom (checked on frames).
 
-## Chapters (v7)
-- 0:00 Problem
-- 0:33 Install
-- 1:11 Control Center
-- 2:08 Deal Intelligence
-- 2:28 Rovo
-- 3:31 Humans decide
-- 4:17 Impact
-- Total 4:34 (274.7 s)
+## Chapters (v8, paste into the YouTube description)
+```
+0:00 Problem
+0:31 Install
+0:55 Control Center
+1:53 Teamwork Graph
+2:26 Deal Intelligence
+2:46 Rovo
+3:48 Humans decide
+4:24 Impact
+```
+Total 4:41 (281.8 s). The Teamwork Graph chapter is 33.3 s.
 
 ## Shot list and narration
-**0:00  Problem.** Hook: real Control Center (cc_stalled, 3 stalled deals, red boxes) with the line "3 deals went cold. Nobody noticed."
+**0:00  Problem.** Hook: real Control Center capture with red boxes
 > Three deals went cold. Nobody noticed.
 
-**0:03  Problem.** Title card with Jira, Rovo and Teamwork Graph pills
+**0:03  Problem.** Title card
 > DealHandoff Radar. A Jira app that makes the handoff gap visible.
 
 **0:09  Problem.** Text card: A deal rarely fails in one big moment.
-> A real estate deal rarely fails in one big moment. It slips in the gap between teams. Sales sends a handoff, legal never accepts it, the closing date passes, and nobody notices until the client calls.
+> A real estate deal rarely fails in one big moment. It slips in the gap between teams: a handoff nobody accepts, a closing date that passes, and nobody notices until the client calls.
 
-**0:23  Problem.** Text card: Reads by default. Writes only after you confirm.
-> It reads by default. It writes only after you confirm. And it never accepts or closes a deal or a handoff. People make every decision.
+**0:22  Problem.** Text card: Reads by default. Writes only after you confirm.
+> It reads by default, writes only after you confirm, and never accepts or closes a deal or a handoff. People decide.
 
-**0:33  Install.** Real screen: prod_cc
-> Install the app on a Jira Cloud site and accept the permissions. Then open Apps, Real Estate Operations Hub. A deal is just a Jira issue labelled deal, and a handoff is an issue labelled handoff, so there is nothing to import. This is our Forge demo site, running the production version.
+**0:31  Install.** Real screen: prod_cc
+> Install the app on a Jira Cloud site. A deal is just a Jira issue labelled deal, and a handoff is one labelled handoff, so there is nothing to import. This is our demo site.
 
-**0:51  Install.** Text card: No deals yet? Load sample deals.
-> On a site with no deals, the Control Center offers a Load sample deals button. You pick a project and confirm, and the app creates about eighteen fictional deals, handoffs and blockers as ordinary Jira issues. Running it again creates nothing new. We loaded this demo site with the same code, using our seed script.
+**0:42  Install.** Text card: No deals yet? Load sample deals.
+> On an empty site, Load sample deals creates about eighteen fictional issues in a project you pick, after you confirm. Running it again creates nothing new. We seeded this demo site with the same code.
 
-**1:11  Control Center.** Real screen: cc_teams
+**0:55  Control Center.** Real screen: cc_teams
 > This is the Control Center, and its headline tab is Team Bottleneck. These deals are fictional samples. Deals and handoffs are read live from Jira, and Teamwork Graph supplies the teams and their members. The app groups stalled deals and pending handoffs by team. Here Listing Ops holds the most, two stalled deals and two pending handoffs, so it is highlighted, and the banner lists the open linked work behind them.
 
-**1:36  Control Center.** Real screen: cc_stalled_teams
+**1:21  Control Center.** Real screen: cc_stalled_teams
 > On the Stalled Deals tab, each deal says why it is stalled. These chips are linked work from Teamwork Graph: here, buyer documents still pending, and here, a stamp duty calculation. And a read-only line shows who has capacity: a teammate in the same team with the fewest open items. It is a suggestion only. Nothing is reassigned. A person decides.
 
-**2:00  Control Center.** Real screen: cc_pending_teams
+**1:44  Control Center.** Real screen: cc_pending_teams
 > Pending Handoffs lists handoff issues still waiting to be accepted, with the deal they belong to, any blocker, and what to do next.
 
-**2:08  Deal Intelligence.** Real screen: panel_top
+**1:53  Teamwork Graph.** Real screen: cc_teams (Teamwork Graph (live) label highlighted)
+> Teamwork Graph supplies the teams and their members. The tab says so: Teamwork Graph, live.
+
+**2:00  Teamwork Graph.** Drawn flow scene: Jira deals and handoffs -> Teamwork Graph (4 read-only calls, one-line purposes) -> Control Center + Rovo; banner: runs as the signed-in user, read-only graph scopes, no external calls, no storage
+> Jira gives the deals. Then four read-only Teamwork Graph calls: a user's teams, a team's members, linked or blocking work, and open items per person. They run as the signed-in user, with read-only graph scopes, no external calls and no storage.
+
+**2:17  Teamwork Graph.** Drawn outputs scene with real crops: team grouping, why-stalled chip, capacity line (read-only suggestion)
+> The output: team grouping, why-stalled chips, and a read-only suggestion of who has capacity. Rovo uses the same data.
+
+**2:26  Deal Intelligence.** Real screen: panel_top
 > Open any deal issue and the Deal Intelligence panel shows the same picture in context. This deal is stalled, its closing date passed six days ago, and it is blocked by another issue.
 
-**2:20  Deal Intelligence.** Real screen: panel_twg
+**2:38  Deal Intelligence.** Real screen: panel_twg
 > Further down, linked and blocking work comes from Teamwork Graph, again labelled live, and lists the blocking issue.
 
-**2:28  Rovo.** Real screen: rovo1
+**2:46  Rovo.** Real screen: rovo1
 > Now the Real Estate Operations Agent, in Rovo chat on the production install. First question: which deals are stalled right now, and why? It answers from live Jira data, with the closing date reason, the owner and the handoff status for each deal, and a recommended next step.
 
-**2:46  Rovo.** Real screen: rovo2
+**3:04  Rovo.** Real screen: rovo2
 > Second: analyze the risk for one deal, and show its linked or blocking work from Teamwork Graph. The agent returns a high risk level, with the reasons: the closing date passed, an open blocker, and a handoff still waiting. It lists the linked work from Teamwork Graph. Then it offers to create a follow-up task, and waits for you. In this recording we did not confirm it, so no write was run.
 
-**3:11  Rovo.** Real screen: rovo_tie
+**3:29  Rovo.** Real screen: rovo_tie, caption "Teamwork Graph (live) + Jira (live): analyze-handoff-bottlenecks, asked on production 4.5.0"
 > Third: where are the handoff bottlenecks by team? The answer comes from Jira and Teamwork Graph, both labelled live. In this demo site one owner belongs to ten teams, so the agent says plainly that there is no single bottleneck team, a tie, and then names the blockers on the two shared stalled deals.
 
-**3:31  Humans decide.** Text card: Humans decide.
-> Humans decide. The agent has seven actions that only read or analyze, and two that write: create one follow-up task, or add one comment. Rovo asks you to confirm before either one runs, and the app never accepts, moves or closes a deal or a handoff. We tested the write actions live on an earlier version. In this recording, none were run.
+**3:48  Humans decide.** Text card: Humans decide.
+> Humans decide. Seven actions only read or analyze. Two write, one follow-up task or one comment, and Rovo asks you to confirm first. The app never accepts, moves or closes a deal or a handoff. In this recording, no write was run.
 
-**3:54  Humans decide.** Text card: Atlassian products used, and why
-> Four Atlassian products do the work. Jira is the system of record: deals and handoffs are plain issues. Rovo is the conversation layer, with a custom agent. Teamwork Graph supplies assigned work, linked work, and teams and team members, for the signed-in user, read-only. And Forge hosts it all, running as the user, with no external calls and no storage.
+**4:06  Humans decide.** Text card: Atlassian products used, and why
+> Four Atlassian products do the work. Jira is the system of record. Rovo is the conversation layer, with a custom agent. Teamwork Graph supplies assigned work, linked work, teams and members, read-only. And Forge runs it all as the user, with no external calls and no storage.
 
-**4:17  Impact.** Text card: Make the handoff gap visible.
+**4:24  Impact.** Text card: Make the handoff gap visible.
 > The impact is simple. Missed handoffs become visible early, and a follow-up takes one confirmation instead of a hunt for context. We make no claim about time or money saved.
 
-**4:29  Impact.** Title card with Jira, Rovo and Teamwork Graph pills
+**4:36  Impact.** Title card
 > DealHandoff Radar. See the gap, then let a human close it.
 
 ## Rebuild
