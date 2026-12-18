@@ -6,10 +6,10 @@ License: [MIT](LICENSE)
 
 A Forge app for Jira that helps a real estate brokerage see stalled deals, pending handoffs and team workload. **It reads by default; writes (create task, add comment) only after the user confirms in Rovo; never accepts or closes deals or handoffs. Humans decide.**
 
-> **Status: Jira is the source of truth.** Deals and handoffs are read live from Jira (not from built-in sample data). Production runs app version 4.4.0 and development runs 5.13.0 from the same code; both are installed on the dealhandoff site and the one-atlas-zugj Forge demo site (Jira only). Nine Rovo actions, plus `read:jira-work` and `write:jira-work`.
+> **Status: Jira is the source of truth.** Deals and handoffs are read live from Jira (not from built-in sample data). Production runs app version 4.5.0 and development runs 5.14.0 from the same code; both are installed on the dealhandoff site and the one-atlas-zugj Forge demo site (Jira only). Nine Rovo actions, plus `read:jira-work` and `write:jira-work`.
 >
 > - **Verified live on the dev site:** Control Center shows 3 stalled deals, 4 pending handoffs and 2 at risk, labelled "Jira (live)"; Team Workload is labelled "Teamwork Graph (live)"; the Deal Intelligence panel on SCRUM-84 shows STALLED, closing date passed, blocker SCRUM-77. The empty state ("Load sample deals") was verified at resolver level.
-> - **Production:** 4.4.0 deployed (adds the Teamwork Graph team views, see "Team views" below) and both sites report up to date. The demo site was seeded with the sample deals in its own project, DHT (8 deals, 7 handoffs; re-running the seed creates nothing).
+> - **Production:** 4.5.0 deployed (4.4.0 added the Teamwork Graph team views, 4.5.0 fixed the bottleneck headline on ties; see "Team views" below) and both sites report up to date. The demo site was seeded with the sample deals in its own project, DHT (8 deals, 7 handoffs; re-running the seed creates nothing).
 > - **Earlier Teamwork Graph checks:** the assigned-work query (`atlassianUserAssignedJiraWorkItems`) and the linked-work query (`jiraWorkItemHierarchy`) were verified live on production 3.0.0; the teams query (`atlassianUserInTeams`) is accepted.
 > - **Rovo:** an earlier check passed on production 4.2.0 with the old built-in sample data. On the Jira-backed build: verified in Rovo chat on production 4.3.0 (3 prompts; see docs/eval/rovo-v5.md): stalled deals, deal risk with Teamwork Graph linked work, and handoff bottlenecks. Write actions were only offered confirm-first, not run live on 4.3.0. Rovo is not available on Free-plan sites, so it runs on the Forge demo site.
 > - Writes use the scopes `read:jira-work` and `write:jira-work` and happen only after explicit confirmation in Rovo.
@@ -66,7 +66,7 @@ Queries are in `src/lib/twg.js`; team logic is in `src/lib/team-graph.js`.
 
 ### Team views (Teamwork Graph)
 
-Added in production 4.4.0 (development 5.13.0). All read-only: no storage, no egress, no new scopes, 9 Rovo actions unchanged, 86 unit tests.
+Added in production 4.4.0, headline fix in 4.5.0 (development 5.14.0). All read-only: no storage, no egress, no new scopes, 9 Rovo actions unchanged, 94 unit tests.
 
 | Feature | Query root field |
 |---|---|
@@ -75,10 +75,10 @@ Added in production 4.4.0 (development 5.13.0). All read-only: no storage, no eg
 | Why-stalled chips on each stalled deal (blocker or linked work) | `jiraWorkItemHierarchy` |
 | Who-has-capacity: least-loaded teammate, open assigned items | `atlassianUserAssignedJiraWorkItems` |
 
-- **Team Bottleneck** groups stalled deals and pending handoffs by Teamwork Graph team and highlights the team holding the most. A person in several teams counts in each team; when teams tie, the highlighted team is one of the tied teams and the others are listed. People in no team are shown in a separate "No Teamwork Graph team" group.
+- **Team Bottleneck** groups stalled deals and pending handoffs by Teamwork Graph team. A single bottleneck team is named only when it strictly has the most stalled deals plus pending handoffs. On a tie the tab says "No single bottleneck: N teams share the same stalled deals (because the owner belongs to several teams)" and lists the shared stalled deals and their blockers once. Teams with no open deal and no pending handoff are hidden. A person in several teams counts in each team. People in no team are shown in a separate "No Teamwork Graph team" group.
 - **Capacity** is a read-only suggestion (fewest open assigned items among the owner's teammates). The app never reassigns anyone.
-- Calls are capped (25 people, 10 teams, 25 deals), run a few at a time, and reused within a request. A failed call is labelled "Teamwork Graph (error)".
-- **Verified live:** on the development site (teams Buyer Services and Listing Ops; the bottleneck team, blocker chips and a capacity suggestion were checked in the browser) and the Control Center loads on the production demo site with live team data. **Not live-verified:** the team-aware Rovo answers (`get-team-workload`, `analyze-handoff-bottlenecks` now return `teamInsights`); they are covered by unit tests only.
+- Calls are capped (25 people, 10 teams, 25 deals), run a few at a time, and reused within a request. Under a cap, people holding stalled work and their teams are read first; the "partial" notice appears only when something holding stalled work was left out. A failed call is labelled "Teamwork Graph (error)".
+- **Verified live:** on the development site (teams Buyer Services and Listing Ops; the bottleneck team, blocker chips and a capacity suggestion were checked in the browser) and the Control Center on the production demo site shows live team data. On production 4.5.0 (demo site, one owner in 10+ teams) the tab showed "No single bottleneck: 10 teams share the same stalled deals (because the owner belongs to several teams)." with the shared stalled deals DHT-6 and DHT-11, their blockers listed once, 10 team cards, a separate "No Teamwork Graph team" group (Unassigned) and the partial-view notice, because more than 10 teams exist. **Not live-verified:** the team-aware Rovo answers (`get-team-workload`, `analyze-handoff-bottlenecks` now return `teamInsights`); they are covered by unit tests only.
 - **Needs:** at least one Atlassian team on the site containing an assignee of the deal issues. Without teams the tab shows an explicit empty state, never made-up data. To test: create a team in Atlassian Administration and add a deal assignee to it (add a second member to see a capacity suggestion).
 
 See `docs/JUDGE_GUIDE.md` for the full list of what was verified live.
