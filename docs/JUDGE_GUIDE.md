@@ -28,12 +28,23 @@ Rovo is not available on Free-plan sites, so the Rovo check runs on the Forge de
 
 The app reads by default; writes (create task, add comment) only after the user confirms in Rovo; it never accepts or closes deals or handoffs. It does not transition, edit or delete issues.
 
+## Testing the team views
+
+The Team Bottleneck tab needs at least one Atlassian team on the site, containing a person who is assigned to deal issues:
+1. In Atlassian Administration, create a team and add an assignee of the deal issues to it. Add a second member (with Jira access) to also see a capacity suggestion.
+2. Open Apps > Real Estate Operations Hub. **Team Bottleneck** is the first tab: it groups stalled deals and pending handoffs by team and highlights the team holding the most. Without any team it shows an explicit empty state.
+3. On **Stalled Deals**, each deal shows "Why stalled" (linked or blocking work from Teamwork Graph) and "Who has capacity" (a read-only suggestion; nothing is reassigned).
+
+A person in several teams counts in each team, so when teams tie the highlighted team is one of several tied teams (the tied ones are listed).
+
 ## Verified live
 
 | Item | Result |
 |---|---|
-| Unit tests (`npm test`) | passing |
+| Unit tests (`npm test`) | 86 passing |
+| Team Bottleneck tab, why-stalled chips, capacity suggestion (`atlassianUserInTeams`, `atlassianTeamMembers`, `jiraWorkItemHierarchy`, `atlassianUserAssignedJiraWorkItems`) | verified live on the dev site (teams Buyer Services and Listing Ops); Control Center loads with live team data on production 4.4.0 (demo site). Team-aware Rovo answers are unit-tested, not live-verified. |
 | Control Center (stalled, pending, at risk, workload) and Deal Intelligence panel on Jira data | verified live on the dev site (dealhandoff) |
+| Production 4.4.0 deploy (team views) | both sites up to date (minor version, no new scopes) |
 | Production 4.3.0 deploy | both sites up to date; demo site seeded in project DHT |
 | Assigned-work query (Team Workload tab) | verified live on production (3.0.0) |
 | Teams query (Team Workload tab) | accepted by Teamwork Graph |
