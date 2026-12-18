@@ -1,6 +1,6 @@
 # Video script (about 3:00)
 
-Stick to the verified list. Say "SAMPLE DATA" whenever deals are on screen. Do not show IDs, emails or tokens.
+Stick to the verified list. Say that the deals are fictional sample deals whenever they are on screen. Do not show IDs, emails or tokens.
 
 **0:00–0:20 Problem.** "In a brokerage, a deal moves between sales, documentation, legal and closing. Handoffs get sent and never accepted, and deals stall. DealHandoff Radar is a Jira app that makes this visible. It reads by default, and writes only after you confirm. Humans make every decision."
 

@@ -6,12 +6,12 @@ License: [MIT](LICENSE)
 
 A Forge app for Jira that helps a real estate brokerage see stalled deals, pending handoffs and team workload. **It reads by default; writes (create task, add comment) only after the user confirms in Rovo; never accepts or closes deals or handoffs. Humans decide.**
 
-> **Development build 5.3.0 (Jira as the source of truth):** deals and handoffs are now read from Jira, not from built-in sample data. Deployed to the development environment only; production still runs 4.2.0, which uses the old built-in sample data. Everything below that says "4.2.0" describes production.
+> **Status: Jira is the source of truth.** Deals and handoffs are read live from Jira (not from built-in sample data). Production runs app version 4.3.0 and development runs 5.3.0 from the same code; both are installed on the dealhandoff site and the one-atlas-zugj Forge demo site (Jira only). Nine Rovo actions, plus `read:jira-work` and `write:jira-work`.
 >
-> Status: production app version 4.2.0 (nine Rovo actions, plus `read:jira-work` and `write:jira-work`), installed on the dealhandoff site and the one-atlas-zugj Forge demo site.
-> - **Verified live:** the Team Workload tab lists Jira work assigned to you from Teamwork Graph (`atlassianUserAssignedJiraWorkItems`), and the issue panel lists linked/blocking work (`jiraWorkItemHierarchy`). The teams query (`atlassianUserInTeams`) is accepted by Teamwork Graph.
-> - **Rovo, verified live:** on the Forge demo site (production 4.2.0, SAMPLE DATA, a DHT test space): get-stalled-deals, analyze-deal-risk, analyze-handoff-bottlenecks, get-team-workload, get-linked-work (DHT-1 blocked by DHT-2, Teamwork Graph live), and create-follow-up-task and add-handoff-comment, each only after the Rovo "Please review" confirmation card.
-> - The Rovo live test ran on the Forge demo site, because Rovo is not available on Free-plan sites.
+> - **Verified live on the dev site:** Control Center shows 3 stalled deals, 4 pending handoffs and 2 at risk, labelled "Jira (live)"; Team Workload is labelled "Teamwork Graph (live)"; the Deal Intelligence panel on SCRUM-84 shows STALLED, closing date passed, blocker SCRUM-77. The empty state ("Load sample deals") was verified at resolver level.
+> - **Production:** 4.3.0 deployed and both sites report up to date. The demo site was seeded with the sample deals in its own project, DHT (8 deals, 7 handoffs; re-running the seed creates nothing).
+> - **Earlier Teamwork Graph checks:** the assigned-work query (`atlassianUserAssignedJiraWorkItems`) and the linked-work query (`jiraWorkItemHierarchy`) were verified live on production 3.0.0; the teams query (`atlassianUserInTeams`) is accepted.
+> - **Rovo:** an earlier check passed on production 4.2.0 with the old built-in sample data. TODO: record the Rovo check of the Jira-backed build (4.3.0) here once it has been run and confirmed. Do not claim it before then. Rovo is not available on Free-plan sites, so it runs on the Forge demo site.
 > - Writes use the scopes `read:jira-work` and `write:jira-work` and happen only after explicit confirmation in Rovo.
 
 ## Names used
@@ -28,13 +28,13 @@ A Forge app for Jira that helps a real estate brokerage see stalled deals, pendi
 ## What it does
 
 - **Control Center** (Jira admin page): tabs Stalled Deals, Pending Handoffs, Team Workload, read from Jira (see "Jira data model"). On a site with no `deal` issues it shows an empty state with a **Load sample deals** button (project picker, confirmation, then about 18 fictional issues).
-- **Deal Intelligence** (issue panel): shows the deal for the open issue (or the deal a handoff belongs to), read from Jira, plus linked/blocking work from Teamwork Graph (verified live on production; open it from the app icon next to "+" in the issue header).
-- **Rovo agent** with 9 actions (live results in the status above):
+- **Deal Intelligence** (issue panel): shows the deal for the open issue (or the deal a handoff belongs to), read from Jira, plus linked/blocking work from Teamwork Graph (open it from the app icon next to "+" in the issue header).
+- **Rovo agent** with 9 actions (see the status above for what is verified):
   - **Read:** `get-stalled-deals`, `get-pending-handoffs`, `get-team-workload`, `get-deal-status`, `get-linked-work` (Teamwork Graph `jiraWorkItemHierarchy` for a Jira issue key).
   - **Analysis (read-only, deterministic):** `analyze-deal-risk` (LOW/MEDIUM/HIGH with reasons and a suggested next step), `analyze-handoff-bottlenecks` (which team and stage hold the most stalled or pending items, plus your live assigned work by status).
   - **Write (only after you confirm in Rovo):** `create-follow-up-task` (`actionVerb: CREATE`; one Jira Task in the deal's own project unless you name another, label `dealhandoff`) and `add-handoff-comment` (`actionVerb: UPDATE`; one comment on an issue). Both run as you, so Jira enforces your permissions.
 
-## Jira data model (development build)
+## Jira data model
 
 No custom fields and no hard-coded project key. Everything is read with JQL as the signed-in user (`api.asUser()`, paginated):
 
