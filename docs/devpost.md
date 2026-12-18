@@ -33,7 +33,7 @@ Calls run as the signed-in user (`api.asUser().requestTeamworkGraph`). Scopes: `
 
 - `SCRUM-2: Task 2 [In Progress]`
 
-**Rovo, earlier check** on the Forge demo site (production 4.2.0, old built-in sample data): get-stalled-deals, analyze-deal-risk, analyze-handoff-bottlenecks, get-team-workload, get-linked-work (DHT-1 blocked by DHT-2, Teamwork Graph live), and create-follow-up-task and add-handoff-comment, each only after the Rovo "Please review" confirmation card. Rovo is not available on Free-plan sites, so it was tested on the Forge demo site. TODO: record the Rovo check of the Jira-backed build (4.3.0) here once it has been run and confirmed. Do not claim it before then.
+**Rovo, earlier check** on the Forge demo site (production 4.2.0, old built-in sample data): get-stalled-deals, analyze-deal-risk, analyze-handoff-bottlenecks, get-team-workload, get-linked-work (DHT-1 blocked by DHT-2, Teamwork Graph live), and create-follow-up-task and add-handoff-comment, each only after the Rovo "Please review" confirmation card. Rovo is not available on Free-plan sites, so it was tested on the Forge demo site. On the Jira-backed build, verified in Rovo chat on production 4.3.0 (3 prompts; see docs/eval/rovo-v5.md); write actions not run live on 4.3.0.
 
 Writes use the scopes `read:jira-work` and `write:jira-work` and happen only after explicit confirmation in Rovo.
 

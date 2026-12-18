@@ -38,4 +38,4 @@ The app reads by default; writes (create task, add comment) only after the user 
 | Assigned-work query (Team Workload tab) | verified live on production (3.0.0) |
 | Teams query (Team Workload tab) | accepted by Teamwork Graph |
 | Linked-work query (issue panel) | verified live on production (3.0.0) |
-| Rovo: get-stalled-deals, analyze-deal-risk, analyze-handoff-bottlenecks, get-team-workload, get-linked-work, create-follow-up-task, add-handoff-comment (writes only after the Rovo "Please review" card) | verified live on the Forge demo site on production 4.2.0 with the old built-in sample data. TODO: record the Rovo check of the Jira-backed build (4.3.0) here once it has been run and confirmed. Do not claim it before then. |
+| Rovo: get-stalled-deals, analyze-deal-risk, analyze-handoff-bottlenecks, get-team-workload, get-linked-work, create-follow-up-task, add-handoff-comment (writes only after the Rovo "Please review" card) | verified live on the Forge demo site on production 4.2.0 with the old built-in sample data. Jira-backed build 4.3.0: verified in Rovo chat on production 4.3.0 (3 prompts; see docs/eval/rovo-v5.md); write actions not run live on 4.3.0. |
