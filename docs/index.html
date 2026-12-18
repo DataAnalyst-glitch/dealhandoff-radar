@@ -17,7 +17,7 @@
 
   <h2>What it does</h2>
   <ul>
-    <li><strong>Control Center</strong>: Stalled Deals, Pending Handoffs and Team Workload tabs.</li>
+    <li><strong>Control Center</strong>: Team Bottleneck, Stalled Deals, Pending Handoffs and Team Workload tabs. Team Bottleneck groups stalled deals and pending handoffs by Teamwork Graph team; stalled deals show blocker chips and a read-only capacity suggestion.</li>
     <li><strong>Deal Intelligence</strong> issue panel: open it from the app icon next to "+" in the issue header.</li>
     <li><strong>Rovo agent</strong> with nine actions: read, analysis (deal risk, handoff bottlenecks) and two writes (create task, add comment) that need your confirmation in Rovo.</li>
     <li>Deals shown are <strong>SAMPLE DATA</strong> (fictional). Items badged "Teamwork Graph (live)" are real data for the signed-in user.</li>
@@ -28,6 +28,7 @@
     <tr><th>Item</th><th>Result</th></tr>
     <tr><td>Assigned work from Teamwork Graph (Team Workload tab)</td><td>Verified live on production (app version 3.0.0)</td></tr>
     <tr><td>Linked and blocking work from Teamwork Graph (issue panel)</td><td>Verified live on production (3.0.0)</td></tr>
+    <tr><td>Team views (<code>atlassianUserInTeams</code>, <code>atlassianTeamMembers</code>, <code>jiraWorkItemHierarchy</code>, <code>atlassianUserAssignedJiraWorkItems</code>): Team Bottleneck, blocker chips, capacity suggestion</td><td>Verified live on the development site; Control Center loads with live team data on production 4.4.0. Team-aware Rovo answers are unit-tested, not live-verified. Needs at least one Atlassian team containing a deal assignee; otherwise an explicit empty state. Read-only, no storage, no egress, 9 actions, 86 tests.</td></tr>
     <tr><td>Teams from Teamwork Graph</td><td>Query accepted by Teamwork Graph</td></tr>
     <tr><td>Rovo actions: stalled deals, deal risk, handoff bottlenecks, team workload, linked work, create task, add comment</td><td>Verified live in Rovo on the Forge demo site (production 4.2.0, SAMPLE DATA). Writes ran only after the Rovo &ldquo;Please review&rdquo; confirmation. The live test used the Forge demo site because Rovo is not available on Free-plan sites.</td></tr>
     <tr><td>Writes</td><td>Use <code>read:jira-work</code> and <code>write:jira-work</code>, only after explicit confirmation in Rovo</td></tr>
