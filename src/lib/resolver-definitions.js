@@ -15,7 +15,8 @@ import {
   JIRA_ERROR_LABEL
 } from './deals.js';
 import { listCreateProjects, loadSampleDeals } from './seed.js';
-import { fetchMyWorkload, fetchLinkedWork } from './twg.js';
+import { fetchMyWorkload, fetchLinkedWork, TWG_ERROR_LABEL } from './twg.js';
+import { buildTeamInsights } from './team-graph.js';
 
 // See interop.js: guarantees we get the Resolver class, not the module object.
 const Resolver = unwrapDefault(resolverModule);
@@ -46,6 +47,17 @@ export function createResolver(requestTwg, requestJira) {
       handoffs: pendingHandoffsView(portfolio, payload?.stage),
       workload: workloadView(portfolio, payload?.teamName)
     };
+  });
+
+  // Team Bottleneck tab + inline "why stalled" / "who has capacity".
+  // Loaded separately from get-dashboard so the Jira tabs appear first; the
+  // Teamwork Graph calls (capped and batched in team-graph.js) follow.
+  resolver.define('get-team-insights', async ({ context }) => {
+    const portfolio = await loadPortfolio(requestJira);
+    if (portfolio.status !== 'OK') {
+      return { dataLabel: TWG_ERROR_LABEL, status: 'ERROR', error: portfolio.error };
+    }
+    return buildTeamInsights(requestTwg, portfolio, context.cloudId);
   });
 
   // Deal Intelligence panel: the deal (or the deal of a handoff) behind one issue key.

@@ -13,12 +13,13 @@ const STATUS = {
 // A Jira issue as returned by POST /rest/api/3/search/jql with our field list.
 export function issue(key, summary, o = {}) {
   return {
+    id: o.id || String(10000 + Number(key.split('-')[1])),
     key,
     fields: {
       summary,
       project: { key: key.split('-')[0] },
       status: STATUS[o.category || 'new'],
-      assignee: o.assignee ? { displayName: o.assignee } : null,
+      assignee: o.assignee ? { displayName: o.assignee, accountId: o.accountId || `acc-${o.assignee}` } : null,
       duedate: o.due ?? null,
       updated: o.updated || '2026-12-18T09:00:00.000+0000',
       statuscategorychangedate: o.since || o.updated || '2026-12-18T09:00:00.000+0000',
