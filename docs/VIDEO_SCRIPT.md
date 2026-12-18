@@ -1,4 +1,6 @@
-# Video script (v6, about 4:16)
+# Video script (v6, 4:17)
+
+Public video: https://youtu.be/AVgYhLar7-Y (4:17). Captions: `docs/demo.srt`.
 
 Built by `tools/video/build_video.py` from the slide list in that file (the narration below is copied from it). Output: `DealHandoff_Radar_demo_v6.mp4`. Subtitles: `docs/demo.srt`.
 
