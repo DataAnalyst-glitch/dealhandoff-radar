@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { invoke } from '@forge/bridge';
 
 function StatusBadge({ status }) {
@@ -85,6 +85,8 @@ function EmptyState({ onLoaded }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [result, setResult] = useState(null);
+  // A ref changes immediately, unlike state, so a fast double-click cannot start two seeds.
+  const running = useRef(false);
 
   // Step 1: the user presses "Load sample deals" -> list the projects they can create issues in.
   const start = async () => {
@@ -100,12 +102,15 @@ function EmptyState({ onLoaded }) {
 
   // Step 2: the user confirms -> create the sample issues in the chosen project.
   const confirm = async () => {
+    if (running.current) return;
+    running.current = true;
     setBusy(true); setError(null);
     try {
       const r = await invoke('seed-sample-deals', { projectKey });
       setResult(r);
       if (r.status !== 'OK') setError((r.errors || []).join(' | ') || 'Some issues could not be created.');
     } catch (e) { setError(String(e?.message || e)); }
+    running.current = false;
     setBusy(false);
   };
 
