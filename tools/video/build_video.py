@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 """
-Builds the DealHandoff Radar demo video (v6) from real screen captures.
+Builds the DealHandoff Radar demo video (v7) from real screen captures.
 
 What it does, step by step:
   1. For every slide in SLIDES it asks Microsoft's neural text-to-speech
@@ -10,7 +10,7 @@ What it does, step by step:
      (teal > blue > violet gradient, white outlined titles, yellow accent, product pills).
      Real screens are pasted in as captured; text cards are plain text.
   3. It turns each picture + narration into a clip with ffmpeg (slow zoom), joins the
-     clips and writes tools/video/out/DealHandoff_Radar_demo_v6.mp4.
+     clips and writes tools/video/out/DealHandoff_Radar_demo_v7.mp4.
   4. It writes docs/demo.srt from the word timings, so YouTube can show the captions
      itself. There is NO burned-in caption bar, so the two never overlap.
 
@@ -37,8 +37,8 @@ from PIL import Image, ImageDraw, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 SHOTS = os.path.join(HERE, 'shots')
-AUDIO = os.path.join(HERE, 'audio6')
-CLIPS = os.path.join(HERE, 'clips6')
+AUDIO = os.path.join(HERE, 'audio7')
+CLIPS = os.path.join(HERE, 'clips7')
 OUT = os.path.join(HERE, 'out')
 SRT = os.path.join(ROOT, 'docs', 'demo.srt')
 for d in (AUDIO, CLIPS, OUT):
@@ -90,15 +90,15 @@ SLIDES = [
                                                           'About 18 fictional issues are created as ordinary Jira issues.']),
          say='On a site with no deals, the Control Center offers a Load sample deals button. You pick a project and confirm, and the app creates about eighteen fictional deals, '
              'handoffs and blockers as ordinary Jira issues. Running it again creates nothing new. We loaded this demo site with the same code, using our seed script.'),
-    dict(ch=2, image='cc_stalled.png',
-         say='This is the Control Center. Everything here is read live from Jira, as the signed-in user, and the green badge says so. '
-             'The Stalled Deals tab lists open deals with no update for seven days, or whose closing date has passed. '
-             'Each one shows why, who owns it, its handoff status, and a suggested next step.'),
-    dict(ch=2, image='cc_pending.png',
-         say='Pending Handoffs lists handoff issues still waiting to be accepted, with the deal they belong to, any blocker, such as these buyer documents, and what to do next.'),
-    dict(ch=2, image='cc_workload.png',
-         say='Team Workload uses Teamwork Graph. This box is labelled Teamwork Graph, live. It is the Jira work assigned to the signed-in user, '
-             'fetched through the Teamwork Graph A P I with read-only permissions. If a call fails, the label turns to error and shows the message. We never fall back to made-up data.'),
+    dict(ch=2, image='cc_teams.png',
+         say='This is the Control Center, and its headline tab is Team Bottleneck. These deals are fictional samples. Deals and handoffs are read live from Jira, '
+             'and Teamwork Graph supplies the teams and their members. The app groups stalled deals and pending handoffs by team. '
+             'Here Listing Ops holds the most, two stalled deals and two pending handoffs, so it is highlighted, and the banner lists the open linked work behind them.'),
+    dict(ch=2, image='cc_stalled_teams.png',
+         say='On the Stalled Deals tab, each deal says why it is stalled. These chips are linked work from Teamwork Graph: here, buyer documents still pending, and here, a stamp duty calculation. '
+             'And a read-only line shows who has capacity: a teammate in the same team with the fewest open items. It is a suggestion only. Nothing is reassigned. A person decides.'),
+    dict(ch=2, image='cc_pending_teams.png',
+         say='Pending Handoffs lists handoff issues still waiting to be accepted, with the deal they belong to, any blocker, and what to do next.'),
     dict(ch=3, image='panel_top.png',
          callouts=['Status: STALLED', 'Closing date passed 6 days ago', 'Blocker: SCRUM-77', 'Suggested next step shown'],
          say='Open any deal issue and the Deal Intelligence panel shows the same picture in context. This deal is stalled, its closing date passed six days ago, and it is blocked by another issue.'),
@@ -111,8 +111,9 @@ SLIDES = [
          say='Second: analyze the risk for one deal, and show its linked or blocking work from Teamwork Graph. The agent returns a high risk level, with the reasons: '
              'the closing date passed, an open blocker, and a handoff still waiting. It lists the linked work from Teamwork Graph. Then it offers to create a follow-up task, and waits for you. '
              'In this recording we did not confirm it, so no write was run.'),
-    dict(ch=4, image='rovo3.png',
-         say='Third: where are our handoff bottlenecks? The agent shows which owner and which stage hold the most stalled or pending handoffs, and flags a deal that has no owner.'),
+    dict(ch=4, image='rovo_tie.png',
+         say='Third: where are the handoff bottlenecks by team? The answer comes from Jira and Teamwork Graph, both labelled live. In this demo site one owner belongs to ten teams, '
+             'so the agent says plainly that there is no single bottleneck team, a tie, and then names the blockers on the two shared stalled deals.'),
     dict(ch=5, card=('Humans decide.', ['7 actions only read or analyze.', '2 actions write: one follow-up task, or one comment.',
                                         'Rovo asks you to confirm first.', 'Never accepts, moves or closes a deal or handoff.']),
          say='Humans decide. The agent has seven actions that only read or analyze, and two that write: create one follow-up task, or add one comment. '
@@ -121,10 +122,10 @@ SLIDES = [
     dict(ch=5, card=('Atlassian products used, and why',
                      [('Jira', 'System of record. Deals are plain issues.'),
                       ('Rovo', 'The conversation layer, with a custom agent.'),
-                      ('Teamwork Graph', 'Assigned and linked work. Read-only.'),
+                      ('Teamwork Graph', 'Assigned work, linked work, teams and members. Read-only.'),
                       ('Forge', 'Runs as the user. No external calls, no storage.')]),
          say='Four Atlassian products do the work. Jira is the system of record: deals and handoffs are plain issues. Rovo is the conversation layer, with a custom agent. '
-             'Teamwork Graph supplies assigned work and linked work for the signed-in user, read-only. And Forge hosts it all, running as the user, with no external calls and no storage.'),
+             'Teamwork Graph supplies assigned work, linked work, and teams and team members, for the signed-in user, read-only. And Forge hosts it all, running as the user, with no external calls and no storage.'),
     dict(ch=6, card=('Make the handoff gap visible.', ['Missed handoffs show up early.', 'A follow-up takes one confirmation, not a hunt for context.']),
          say='The impact is simple. Missed handoffs become visible early, and a follow-up takes one confirmation instead of a hunt for context. '
              'We make no claim about time or money saved.'),
@@ -238,7 +239,7 @@ def render_slide(i, s):
         centered(d, 92, s['hook'][0], font(FONT_B, 112))
         centered(d, 222, s['hook'][1], font(FONT_B, 112), fill=YELLOW)
         shot = Image.open(os.path.join(SHOTS, s['image'])).convert('RGB')
-        x, y, sc = paste_screen(img, shot, 1450, 600, 408)
+        x, y, sc = paste_screen(img, shot, 1450, 440, 408)   # ends at ~858; the slow zoom (up to 4%) keeps it above y=910
         for (x0, y0, x1, y1) in s['boxes']:
             d.rounded_rectangle([x + x0 * sc - 6, y + y0 * sc - 6, x + x1 * sc + 6, y + y1 * sc + 6], radius=10, outline=RED, width=8)
     elif s.get('title'):
@@ -294,7 +295,7 @@ def render_slide(i, s):
         shot = Image.open(os.path.join(SHOTS, s['image'])).convert('RGB')
         callouts = s.get('callouts')
         if callouts:
-            paste_screen(img, shot, 1100, 820, 100, left=70)
+            paste_screen(img, shot, 1100, 760, 100, left=70)
             fx = font(FONT_B, 52)
             cy = 250
             for c in callouts:
@@ -304,7 +305,7 @@ def render_slide(i, s):
                 d.text((1285, cy + 8), lines[0], font=font(FONT_B, 40), fill=WHITE)
                 cy += 120
         else:
-            paste_screen(img, shot, 1700, 820, 100)
+            paste_screen(img, shot, 1700, 760, 100)   # bottom edge incl. frame <= 870 px; x1.04 zoom stays < 910
 
     d = ImageDraw.Draw(img)
     if s.get('foot'):
@@ -437,7 +438,7 @@ def main():
         run(['ffmpeg', '-v', 'error', '-y', '-loop', '1', '-i', png, '-i', mp3,
              '-filter_complex', f"[0:v]{vf}[v];[1:a]adelay={int(LEAD*1000)}|{int(LEAD*1000)},apad=pad_dur=1[a]",
              '-map', '[v]', '-map', '[a]', '-t', f'{dur:.2f}', '-r', str(FPS),
-             '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-c:a', 'aac', '-b:a', '160k', '-ar', '44100', clip])
+             '-c:v', 'libx264', '-preset', 'medium', '-crf', '22', '-c:a', 'aac', '-b:a', '160k', '-ar', '44100', clip])
         real = probe_seconds(clip)          # use the real clip length so subtitles do not drift
         clips.append(clip)
         starts.append(t)
@@ -447,7 +448,7 @@ def main():
     with open(lst, 'w', encoding='utf-8') as f:
         for c in clips:
             f.write("file '" + c.replace('\\', '/') + "'\n")
-    final = os.path.join(OUT, 'DealHandoff_Radar_demo_v6.mp4')
+    final = os.path.join(OUT, 'DealHandoff_Radar_demo_v7.mp4')
     run(['ffmpeg', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', lst, '-c', 'copy', '-movflags', '+faststart', final])
     print('wrote', final, f'{probe_seconds(final):.1f}s')
 
