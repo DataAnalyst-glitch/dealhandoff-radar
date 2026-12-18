@@ -15,13 +15,12 @@ test('manifest references handlers', () => {
 // Resolver-based functions (Custom UI backends) receive { call, context }.
 const resolverCalls = {
   'jira-admin-page': [
-    ['get-stalled-deals', { days: '5' }],
-    ['get-pending-handoffs', {}],
-    ['get-team-workload', {}],
+    ['get-dashboard', {}],
+    ['list-sample-projects', {}],
     ['get-twg-workload', {}]
   ],
   'jira-issue-panel': [
-    ['get-deal-status', { dealRef: 'REOOPS-1' }],
+    ['get-deal-status', { dealRef: 'DH-1' }],
     ['get-twg-linked-work', {}]
   ]
 };
@@ -33,7 +32,7 @@ for (const [file, calls] of Object.entries(resolverCalls)) {
     for (const [functionKey, payload] of calls) {
       const out = await mod.handler({
         call: { functionKey, payload },
-        context: { accountId: 'acc-1', cloudId: 'site-1', extension: { issue: { id: '1', key: 'REOOPS-1' } } }
+        context: { accountId: 'acc-1', cloudId: 'site-1', extension: { issue: { id: '1', key: 'DH-1' } } }
       });
       assert.ok(out && typeof out === 'object', `${file}:${functionKey} returned an object`);
     }
@@ -45,10 +44,11 @@ test('every Rovo action handler named in the manifest is a function', async () =
   assert.equal(actions.length, 9);
   const mod = await import('../src/actions.js');
   for (const { name } of actions) assert.equal(typeof mod[name], 'function', name);
-  // Sample payload through the real entry point (TWG call fails offline; it must
-  // surface as an ERROR, not throw).
+  // Through the real entry point, offline: both Jira and Teamwork Graph calls fail.
+  // They must surface as labelled ERRORs, not throw and not fall back to made-up data.
   const out = await mod.getTeamWorkload({}, { principal: { accountId: 'acc-1' } });
-  assert.equal(out.sampleDeals.dataLabel, 'SAMPLE DATA');
+  assert.equal(out.teamworkGraph.dataLabel, 'Teamwork Graph (error)');
+  assert.equal(out.dealWorkload.dataLabel, 'Jira (error)');
 });
 
 test('manifest: jira:issuePanel is wired to a real resource, resolver function and handler', () => {

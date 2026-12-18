@@ -24,7 +24,8 @@ function HandoffBadge({ status }) {
     AWAITING_ACCEPTANCE: '#FF8B00',
     SENT: '#0052CC',
     ACCEPTED: '#36B37E',
-    NOT_READY: '#6B778C',
+    NO_HANDOFF: '#6B778C',
+    COMPLETED: '#36B37E',
     BLOCKED: '#FF5630',
   };
   return (
@@ -39,17 +40,17 @@ function HandoffBadge({ status }) {
 }
 
 // Small pill that says where a block of data comes from.
-// `twgLabel` is the label sent by the backend: 'Teamwork Graph (live)' only
-// when the calls succeeded, otherwise 'Teamwork Graph (error)'.
+// `label` is the label sent by the backend: 'Jira (live)' or 'Teamwork Graph (live)'
+// only when the calls succeeded, otherwise '... (error)'.
 function SourceTag({ twgLabel }) {
-  const isError = twgLabel && twgLabel.includes('error');
-  const bg = !twgLabel ? '#6B778C' : isError ? '#BF2600' : '#00875A';
+  const isError = !twgLabel || twgLabel.includes('error');
+  const bg = isError ? '#BF2600' : '#00875A';
   return (
     <span style={{
       background: bg, color: 'white',
       padding: '2px 8px', borderRadius: '10px', fontSize: '10px', fontWeight: 'bold'
     }}>
-      {twgLabel || 'SAMPLE DATA'}
+      {twgLabel || 'Jira (error)'}
     </span>
   );
 }
@@ -76,29 +77,142 @@ function TwgList({ title, part, render }) {
   );
 }
 
+// Shown only when the Jira site has no issue labelled "deal". Offers to create fictional
+// sample deals in a project the user picks, after an explicit confirmation.
+function EmptyState({ onLoaded }) {
+  const [projects, setProjects] = useState(null); // null = not asked yet
+  const [projectKey, setProjectKey] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const [result, setResult] = useState(null);
+
+  // Step 1: the user presses "Load sample deals" -> list the projects they can create issues in.
+  const start = async () => {
+    setBusy(true); setError(null);
+    try {
+      const r = await invoke('list-sample-projects', {});
+      if (r.status !== 'OK') throw new Error(r.error || 'Could not list projects.');
+      setProjects(r.projects);
+      if (r.projects.length > 0) setProjectKey(r.projects[0].key);
+    } catch (e) { setError(String(e?.message || e)); }
+    setBusy(false);
+  };
+
+  // Step 2: the user confirms -> create the sample issues in the chosen project.
+  const confirm = async () => {
+    setBusy(true); setError(null);
+    try {
+      const r = await invoke('seed-sample-deals', { projectKey });
+      setResult(r);
+      if (r.status !== 'OK') setError((r.errors || []).join(' | ') || 'Some issues could not be created.');
+    } catch (e) { setError(String(e?.message || e)); }
+    setBusy(false);
+  };
+
+  const created = result?.created?.length || 0;
+  return (
+    <div style={{ background: '#F4F5F7', border: '1px dashed #97A0AF', borderRadius: '8px', padding: '24px' }}>
+      <strong style={{ fontSize: '16px', color: '#172B4D' }}>No deals found in Jira yet</strong>
+      <p style={{ fontSize: '13px', color: '#6B778C', margin: '8px 0 16px 0' }}>
+        DealHandoff Radar reads Jira: a deal is an issue labelled <code>deal</code>, a handoff is an issue
+        labelled <code>handoff</code> linked to its deal. You can label your own issues, or load fictional
+        sample deals to see the dashboard working.
+      </p>
+
+      {!projects && !result && (
+        <button disabled={busy} onClick={start} style={{
+          padding: '8px 16px', border: 'none', borderRadius: '4px', background: '#0052CC',
+          color: 'white', fontSize: '14px', cursor: busy ? 'default' : 'pointer'
+        }}>
+          {busy ? 'Loading...' : 'Load sample deals'}
+        </button>
+      )}
+
+      {projects && !result && (projects.length === 0 ? (
+        <p style={{ color: '#BF2600', fontSize: '13px' }}>You cannot create issues in any Jira project.</p>
+      ) : (
+        <div>
+          <label style={{ fontSize: '13px', color: '#172B4D' }}>
+            Create the sample issues in project:{' '}
+            <select value={projectKey} onChange={(e) => setProjectKey(e.target.value)} style={{ fontSize: '13px', padding: '4px' }}>
+              {projects.map((p) => <option key={p.key} value={p.key}>{p.name} ({p.key})</option>)}
+            </select>
+          </label>
+          <p style={{ fontSize: '12px', color: '#6B778C', margin: '8px 0' }}>
+            This will create about 18 fictional issues in {projectKey} (8 deals, 7 handoffs, 3 blockers), link them,
+            and move some of them to In Progress / Done. Nothing that already exists is changed. Running it again
+            creates nothing new.
+          </p>
+          <button disabled={busy} onClick={confirm} style={{
+            padding: '8px 16px', border: 'none', borderRadius: '4px', background: '#0052CC',
+            color: 'white', fontSize: '14px', cursor: busy ? 'default' : 'pointer'
+          }}>
+            {busy ? 'Creating issues...' : `Confirm: create sample deals in ${projectKey}`}
+          </button>
+        </div>
+      ))}
+
+      {error && <p style={{ color: '#BF2600', fontSize: '13px', marginTop: '12px' }}>{error}</p>}
+
+      {result && (
+        <div style={{ marginTop: '12px', fontSize: '13px', color: '#172B4D' }}>
+          {created > 0
+            ? <>Created {created} issues in {result.projectKey}: {result.created.map((c) => c.key).join(', ')}.</>
+            : <>Nothing new was created. {(result.notes || [])[0]}</>}
+          {(result.notes || []).slice(created > 0 ? 0 : 1).map((n, i) => (
+            <div key={i} style={{ color: '#6B778C', fontSize: '12px' }}>{n}</div>
+          ))}
+          <div style={{ marginTop: '12px' }}>
+            <div style={{ color: '#6B778C', fontSize: '12px', marginBottom: '6px' }}>
+              Jira search can take a few seconds to index new issues. If the dashboard looks incomplete, reload it again.
+            </div>
+            <button onClick={onLoaded} style={{
+              padding: '6px 14px', border: '1px solid #0052CC', borderRadius: '4px',
+              background: 'white', color: '#0052CC', fontSize: '13px', cursor: 'pointer'
+            }}>
+              Reload dashboard
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function App() {
   const [stalledDeals, setStalledDeals] = useState([]);
   const [pendingHandoffs, setPendingHandoffs] = useState([]);
   const [teamWorkload, setTeamWorkload] = useState([]);
   const [twg, setTwg] = useState(null);
+  const [jiraLabel, setJiraLabel] = useState(null);
+  const [isEmpty, setIsEmpty] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [activeTab, setActiveTab] = useState('stalled');
 
-  useEffect(() => {
+  // Reads deals and handoffs from Jira (one call) and workload from Teamwork Graph.
+  const load = () => {
+    setLoading(true);
+    setLoadError(null);
     Promise.all([
-      invoke('get-stalled-deals', { days: '5' }),
-      invoke('get-pending-handoffs', {}),
-      invoke('get-team-workload', {}),
+      invoke('get-dashboard', {}),
       invoke('get-twg-workload', {})
-    ]).then(([stalled, handoffs, workload, twgResult]) => {
+    ]).then(([dashboard, twgResult]) => {
       setTwg(twgResult);
-      setStalledDeals(stalled.deals || []);
-      setPendingHandoffs(handoffs.handoffs || []);
-      setTeamWorkload(workload.teams || []);
+      setJiraLabel(dashboard.dataLabel);
+      if (dashboard.status !== 'OK') {
+        setLoadError(dashboard.error || 'Jira returned an error.');
+      } else {
+        setIsEmpty(dashboard.empty);
+        setStalledDeals(dashboard.stalled.deals || []);
+        setPendingHandoffs(dashboard.handoffs.handoffs || []);
+        setTeamWorkload(dashboard.workload.owners || []);
+      }
       setLoading(false);
     }).catch((e) => { setLoadError(String(e?.message || e)); setLoading(false); });
-  }, []);
+  };
+
+  useEffect(load, []);
 
   if (loading) {
     return (
@@ -126,13 +240,15 @@ export default function App() {
       </div>
 
       {loadError && (
-        <p style={{ color: '#BF2600', fontSize: '13px' }}>Could not load data: {loadError}</p>
+        <p style={{ color: '#BF2600', fontSize: '13px' }}>Could not load data from Jira: {loadError}</p>
       )}
+      {isEmpty && !loadError && <EmptyState onLoaded={load} />}
+      {!isEmpty && <>
       <div style={{ display: 'flex', gap: '12px', marginBottom: '24px', flexWrap: 'wrap' }}>
         {[
-          { label: 'Stalled (sample)', value: stalledDeals.length, color: '#FF5630' },
-          { label: 'Pending Handoffs (sample)', value: pendingHandoffs.length, color: '#FF8B00' },
-          { label: 'Teams (sample)', value: teamWorkload.length, color: '#0052CC' },
+          { label: 'Stalled (Jira)', value: stalledDeals.length, color: '#FF5630' },
+          { label: 'Pending Handoffs (Jira)', value: pendingHandoffs.length, color: '#FF8B00' },
+          { label: 'Owners (Jira)', value: teamWorkload.length, color: '#0052CC' },
         ].map(card => (
           <div key={card.label} style={{
             flex: '1 1 140px', background: '#F4F5F7',
@@ -161,12 +277,12 @@ export default function App() {
         ))}
       </div>
 
-      {activeTab !== 'workload' && <div style={{ marginBottom: '12px' }}><SourceTag /></div>}
+      {activeTab !== 'workload' && <div style={{ marginBottom: '12px' }}><SourceTag twgLabel={jiraLabel} /></div>}
 
       {activeTab === 'stalled' && (
         <div>
           {stalledDeals.length === 0 ? (
-            <p style={{ color: '#6B778C' }}>No stalled deals. All deals are progressing.</p>
+            <p style={{ color: '#6B778C' }}>No stalled deals. Every open deal has recent Jira activity and a closing date in the future.</p>
           ) : stalledDeals.map(deal => (
             <div key={deal.dealRef} style={{
               background: '#FAFBFC', border: '1px solid #DFE1E6',
@@ -183,7 +299,7 @@ export default function App() {
                 </div>
               </div>
               <div style={{ marginTop: '8px', fontSize: '13px', color: '#6B778C' }}>
-                👤 {deal.owner} · 🕒 {deal.daysStalled} days stalled
+                👤 {deal.owner} · 🕒 {(deal.stalledReasons || []).join(' · ')}
               </div>
               <div style={{ marginTop: '6px', fontSize: '13px', color: '#0052CC' }}>
                 → {deal.nextAction}
@@ -198,19 +314,19 @@ export default function App() {
           {pendingHandoffs.length === 0 ? (
             <p style={{ color: '#6B778C' }}>No pending handoffs.</p>
           ) : pendingHandoffs.map(h => (
-            <div key={h.dealRef} style={{
+            <div key={h.handoffKey} style={{
               background: '#FFFAE6', border: '1px solid #FFD700',
               borderRadius: '6px', padding: '16px', marginBottom: '12px'
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
                 <div>
-                  <strong>{h.dealRef}</strong>
+                  <strong>{h.dealRef || h.handoffKey}</strong>
                   <span style={{ color: '#6B778C', marginLeft: '8px', fontSize: '13px' }}>{h.title}</span>
                 </div>
                 <HandoffBadge status={h.handoffStatus} />
               </div>
               <div style={{ marginTop: '8px', fontSize: '13px', color: '#6B778C' }}>
-                ▪ Stage: {h.stage} · Team: {h.team}
+                ▪ Stage: {h.stage} · Handoff {h.handoffKey}: {h.assignee}
               </div>
               {h.blockers?.length > 0 && (
                 <div style={{ marginTop: '6px', fontSize: '12px', color: '#FF5630' }}>
@@ -249,14 +365,14 @@ export default function App() {
               </>
             )}
           </div>
-          <div style={{ marginBottom: '12px' }}><SourceTag /> <span style={{ fontSize: '12px', color: '#6B778C' }}>Sample deal workload by team</span></div>
+          <div style={{ marginBottom: '12px' }}><SourceTag twgLabel={jiraLabel} /> <span style={{ fontSize: '12px', color: '#6B778C' }}>Open deals by owner</span></div>
           {teamWorkload.map(team => (
-            <div key={team.team} style={{
+            <div key={team.owner} style={{
               background: '#FAFBFC', border: '1px solid #DFE1E6',
               borderRadius: '6px', padding: '16px', marginBottom: '12px'
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-                <strong style={{ fontSize: '15px' }}>👥 {team.team}</strong>
+                <strong style={{ fontSize: '15px' }}>👥 {team.owner}</strong>
                 <div style={{ display: 'flex', gap: '8px' }}>
                   {team.stalled > 0 && <StatusBadge status="STALLED" />}
                   {team.atRisk > 0 && <StatusBadge status="AT_RISK" />}
@@ -272,8 +388,10 @@ export default function App() {
         </div>
       )}
 
+      </>}
+
       <p style={{ fontSize: '11px', color: '#97A0AF', marginTop: '24px', fontStyle: 'italic' }}>
-        DealHandoff Radar — SAMPLE DATA: all deals, names and properties are fictional. The app is read-only; people decide and act in Jira.
+        DealHandoff Radar — deals and handoffs are read live from Jira (issues labelled "deal" and "handoff"). The app never edits, moves or closes a deal by itself; people decide and act in Jira.
       </p>
     </div>
   );

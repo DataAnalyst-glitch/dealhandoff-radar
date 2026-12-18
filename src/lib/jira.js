@@ -8,10 +8,10 @@
 // The request function is injected (`requestJira(path, options)`) so these
 // helpers can be unit-tested without a Forge runtime.
 //
-// WRITES in this app are deliberately tiny:
-//   - create ONE Task (create-follow-up-task)
-//   - add ONE comment (add-handoff-comment)
-// There are no transitions, deletes, or edits to existing fields.
+// WRITES in this app are deliberately small and always user-confirmed:
+//   - Rovo: create ONE Task (create-follow-up-task), add ONE comment (add-handoff-comment)
+//   - Control Center: the "Load sample deals" button creates fictional sample issues
+//     (see seed.js). It never edits or moves a deal that already exists.
 // ============================================================
 
 // Atlassian Jira keys: project keys are letters/digits/underscore starting
@@ -20,14 +20,14 @@
 const PROJECT_KEY_PATTERN = /^[A-Z][A-Z0-9_]{1,9}$/;
 const ISSUE_KEY_PATTERN = /^[A-Z][A-Z0-9_]{1,9}-\d{1,9}$/;
 
-export const DEFAULT_PROJECT_KEY = 'SCRUM';
 export const FOLLOWUP_LABEL = 'dealhandoff';
 export const MAX_COMMENT_LENGTH = 2000;
 export const MAX_SUMMARY_LENGTH = 200;
 
-// Returns the normalised (trimmed, upper-case) key, or null when invalid.
+// Returns the normalised (trimmed, upper-case) project key, or null when empty or invalid.
+// There is deliberately no default project: callers choose one (e.g. the deal's own project).
 export function normaliseProjectKey(value) {
-  if (value === undefined || value === null || value === '') return DEFAULT_PROJECT_KEY;
+  if (value === undefined || value === null || value === '') return null;
   const key = String(value).trim().toUpperCase();
   return PROJECT_KEY_PATTERN.test(key) ? key : null;
 }
@@ -48,6 +48,10 @@ export function toAdf(text) {
   return { type: 'doc', version: 1, content: paragraphs };
 }
 
+// Actions whose failure message may promise that nothing was changed (single-step writes).
+const SINGLE_STEP_WRITES = new Set(['create-follow-up-task', 'add-handoff-comment']);
+const unchanged = (action) => (SINGLE_STEP_WRITES.has(action) ? ' Nothing was changed.' : '');
+
 // Standard failure shape: visible to the user and the agent, never thrown.
 function failure(action, httpStatus, body) {
   const messages = [
@@ -60,13 +64,15 @@ function failure(action, httpStatus, body) {
     status: 'ERROR',
     action,
     httpStatus,
-    message: `Jira refused the request (HTTP ${httpStatus}). Nothing was changed.`,
-    jiraMessages: messages
+    message: `Jira refused the request (HTTP ${httpStatus}).${unchanged(action)}`,
+    jiraMessages: messages,
+    // Names of the fields Jira complained about (e.g. "duedate"), so callers can retry without them.
+    jiraFields: body?.errors && typeof body.errors === 'object' ? Object.keys(body.errors) : []
   };
 }
 
 // Sends a request and parses JSON defensively.
-async function send(requestJira, action, path, options) {
+export async function send(requestJira, action, path, options) {
   try {
     const response = await requestJira(path, options);
     let body = null;
@@ -78,11 +84,11 @@ async function send(requestJira, action, path, options) {
     if (!response.ok) return failure(action, response.status, body);
     return { status: 'OK', httpStatus: response.status, body };
   } catch (error) {
-    return { status: 'ERROR', action, message: `Request failed: ${error.message}. Nothing was changed.` };
+    return { status: 'ERROR', action, message: `Request failed: ${error.message}.${unchanged(action)}` };
   }
 }
 
-const JSON_HEADERS = { Accept: 'application/json', 'Content-Type': 'application/json' };
+export const JSON_HEADERS = { Accept: 'application/json', 'Content-Type': 'application/json' };
 
 // READ: looks up the numeric issue id for a key (needed to build the ARI for Teamwork Graph).
 export async function lookupIssueId(requestJira, issueKey) {

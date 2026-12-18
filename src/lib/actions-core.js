@@ -10,24 +10,23 @@
 //
 // Three groups of actions:
 //   READ      get-stalled-deals, get-pending-handoffs, get-team-workload,
-//             get-deal-status, get-linked-work
+//             get-deal-status (all read Jira: deals are issues labelled "deal",
+//             handoffs are issues labelled "handoff"), get-linked-work (Teamwork Graph)
 //   ANALYSIS  analyze-deal-risk, analyze-handoff-bottlenecks
-//             (read-only, deterministic, no outside calls)
+//             (read-only and deterministic; they read Jira and Teamwork Graph)
 //   WRITE     create-follow-up-task (actionVerb CREATE),
 //             add-handoff-comment   (actionVerb UPDATE)
 //             Rovo asks the user to confirm these before they run.
 //             They only create one Task / add one comment, as the user.
 // ============================================================
 import {
-  SAMPLE_DEALS,
-  SAMPLE_LABEL,
-  SAMPLE_DISCLAIMER,
-  getStalledDeals,
-  getPendingHandoffs,
-  getSampleTeamWorkload,
-  getDealStatus,
-  findDeal
-} from './sample-data.js';
+  loadPortfolio,
+  loadDealByKey,
+  stalledDealsView,
+  pendingHandoffsView,
+  workloadView,
+  dealStatusView
+} from './deals.js';
 import { fetchMyWorkload, fetchLinkedWork, TWG_ERROR_LABEL } from './twg.js';
 import { resolveCloudId } from './cloud-id.js';
 import { scoreDealRisk, countHolds, groupByStatus } from './analysis.js';
@@ -69,18 +68,32 @@ async function linkedWorkForKey(requestTwg, requestJira, issueKey, context) {
 export function createActions(requestTwg, requestJira) {
   return {
     // ---------------- READ ----------------
-    getStalledDeals: async (payload = {}) => getStalledDeals(payload.days),
+    // The first three read every deal/handoff the user can see from Jira.
+    // If Jira fails the error is returned as it is; nothing is invented.
+    getStalledDeals: async (payload = {}) => {
+      const portfolio = await loadPortfolio(requestJira);
+      return portfolio.status === 'OK' ? stalledDealsView(portfolio, payload.days) : portfolio;
+    },
 
-    getPendingHandoffs: async (payload = {}) => getPendingHandoffs(payload.stage),
+    getPendingHandoffs: async (payload = {}) => {
+      const portfolio = await loadPortfolio(requestJira);
+      return portfolio.status === 'OK' ? pendingHandoffsView(portfolio, payload.stage) : portfolio;
+    },
 
-    // TWG-backed: the caller's real teams and assigned work, plus the
-    // clearly labelled sample deal workload.
-    getTeamWorkload: async (payload = {}, context = {}) => ({
-      teamworkGraph: await fetchMyWorkload(requestTwg, context?.principal?.accountId),
-      sampleDeals: getSampleTeamWorkload(payload.teamName)
-    }),
+    // Two clearly separated parts: the caller's real teams and assigned work from
+    // Teamwork Graph, and the open deals per owner from Jira.
+    getTeamWorkload: async (payload = {}, context = {}) => {
+      const [teamworkGraph, portfolio] = await Promise.all([
+        fetchMyWorkload(requestTwg, context?.principal?.accountId),
+        loadPortfolio(requestJira)
+      ]);
+      return {
+        teamworkGraph,
+        dealWorkload: portfolio.status === 'OK' ? workloadView(portfolio, payload.teamName) : portfolio
+      };
+    },
 
-    getDealStatus: async (payload = {}) => getDealStatus(payload.dealRef),
+    getDealStatus: async (payload = {}) => dealStatusView(await loadDealByKey(requestJira, payload.dealRef)),
 
     // Live: work linked to, blocking or blocked by a Jira issue.
     getLinkedWork: async (payload = {}, context = {}) => {
@@ -92,20 +105,15 @@ export function createActions(requestTwg, requestJira) {
 
     // ---------------- ANALYSIS (read-only) ----------------
     analyzeDealRisk: async (payload = {}, context = {}) => {
-      const deal = findDeal(payload.dealId);
-      if (!deal) {
-        return {
-          status: 'NOT_FOUND',
-          dataLabel: SAMPLE_LABEL,
-          message: `No sample deal matches "${payload.dealId}". Sample deals: ${SAMPLE_DEALS.map((d) => d.id).join(', ')}.`
-        };
-      }
-      // Optional live input. Sample deal ids are not real Jira issues, so this
-      // often errors; that is reported, never hidden, and never blocks the analysis.
-      const linkedWork = await linkedWorkForKey(requestTwg, requestJira, deal.id, context);
+      const loaded = await loadDealByKey(requestJira, payload.dealId);
+      if (loaded.status !== 'OK') return loaded;
+      const deal = loaded.deal;
+      // Optional live input from Teamwork Graph. A failure is reported, never hidden,
+      // and never blocks the analysis.
+      const linkedWork = await linkedWorkForKey(requestTwg, requestJira, deal.key, context);
       const risk = scoreDealRisk(deal, linkedWork);
       return {
-        dealRef: deal.id,
+        dealRef: deal.key,
         title: deal.title,
         riskLevel: risk.level,
         riskScore: risk.score,
@@ -113,7 +121,7 @@ export function createActions(requestTwg, requestJira) {
         suggestedNextStep: deal.nextAction,
         humanReviewRequired: true,
         sources: {
-          deal: { dataLabel: SAMPLE_LABEL, disclaimer: SAMPLE_DISCLAIMER },
+          deal: { dataLabel: loaded.dataLabel, jql: loaded.jql },
           linkedWork:
             linkedWork.status === 'OK'
               ? { dataLabel: linkedWork.dataLabel, items: linkedWork.items }
@@ -123,7 +131,10 @@ export function createActions(requestTwg, requestJira) {
     },
 
     analyzeBottlenecks: async (payload = {}, context = {}) => {
-      const twg = await fetchMyWorkload(requestTwg, context?.principal?.accountId);
+      const [twg, portfolio] = await Promise.all([
+        fetchMyWorkload(requestTwg, context?.principal?.accountId),
+        loadPortfolio(requestJira)
+      ]);
       const live =
         twg.assignedWork?.status === 'OK'
           ? {
@@ -132,40 +143,44 @@ export function createActions(requestTwg, requestJira) {
               byStatus: groupByStatus(twg.assignedWork.items)
             }
           : { dataLabel: twg.dataLabel, status: 'ERROR', error: twg.error || twg.assignedWork?.error || 'Assigned work unavailable.' };
-      const byTeam = countHolds(SAMPLE_DEALS, (d) => d.team);
-      const byStage = countHolds(SAMPLE_DEALS, (d) => d.stage);
-      return {
-        sampleDeals: {
-          dataLabel: SAMPLE_LABEL,
-          disclaimer: SAMPLE_DISCLAIMER,
-          topTeam: byTeam[0] || null,
+      let jiraDeals = portfolio;
+      if (portfolio.status === 'OK') {
+        const byOwner = countHolds(portfolio.deals, (d) => d.assignee);
+        const byStage = countHolds(portfolio.deals, (d) => d.stage);
+        jiraDeals = {
+          dataLabel: portfolio.dataLabel,
+          jql: portfolio.jql,
+          openDeals: portfolio.deals.length,
+          topOwner: byOwner[0] || null,
           topStage: byStage[0] || null,
-          byTeam,
+          byOwner,
           byStage
-        },
-        teamworkGraph: live
-      };
+        };
+      }
+      return { jiraDeals, teamworkGraph: live };
     },
 
     // ---------------- WRITE (Rovo confirms first) ----------------
     // Creates ONE Jira Task labelled `dealhandoff`, described by the deal's
     // suggested next step. Runs as the user, so Jira enforces their permissions.
+    // Without a named project the task goes into the deal's own project.
     createFollowUpTask: async (payload = {}) => {
-      const deal = findDeal(payload.dealRef);
-      if (!deal) return invalid(`No sample deal matches "${payload.dealRef}".`);
-      const projectKey = normaliseProjectKey(payload.projectKey);
-      if (!projectKey) return invalid('projectKey must be a Jira project key such as SCRUM.');
+      const loaded = await loadDealByKey(requestJira, payload.dealRef);
+      if (loaded.status !== 'OK') return invalid(loaded.message || loaded.error || `"${payload.dealRef}" is not a deal.`);
+      const deal = loaded.deal;
+      const projectKey = payload.projectKey ? normaliseProjectKey(payload.projectKey) : deal.project;
+      if (!projectKey) return invalid('projectKey must be a Jira project key such as OPS.');
       const summary =
         typeof payload.summary === 'string' && payload.summary.trim()
           ? payload.summary.trim()
-          : `Follow up: ${deal.id} - ${deal.title}`;
+          : `Follow up: ${deal.key} - ${deal.title}`;
       const description = [
         `Suggested next step: ${deal.nextAction}`,
-        `Deal: ${deal.id} (${deal.stage}, handoff ${deal.handoffStatus}).`,
-        `${SAMPLE_LABEL}: the deal details come from fictional sample data.`
+        `Deal: ${deal.key} (${deal.stage}, handoff ${deal.handoffStatus}).`,
+        'Created by DealHandoff Radar after the user confirmed it.'
       ].join('\n');
       const result = await createTask(requestJira, { projectKey, summary, description });
-      return { ...result, dealRef: deal.id };
+      return { ...result, dealRef: deal.key };
     },
 
     // Adds ONE comment to an existing Jira issue, as the user.

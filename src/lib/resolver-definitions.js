@@ -1,28 +1,65 @@
 // Resolver definitions shared by the Control Center and the issue panel.
 // The Custom UI front end calls these with `invoke('<name>', payload)`.
+// Everything runs as the signed-in user (api.asUser()), so Jira and Teamwork
+// Graph apply that user's own permissions.
 import * as resolverModule from '@forge/resolver';
 import { unwrapDefault } from './interop.js';
 import {
-  getStalledDeals,
-  getPendingHandoffs,
-  getSampleTeamWorkload,
-  getDealStatus
-} from './sample-data.js';
+  loadPortfolio,
+  loadDealByKey,
+  siteHasDeals,
+  stalledDealsView,
+  pendingHandoffsView,
+  workloadView,
+  dealStatusView,
+  JIRA_ERROR_LABEL
+} from './deals.js';
+import { listCreateProjects, loadSampleDeals } from './seed.js';
 import { fetchMyWorkload, fetchLinkedWork } from './twg.js';
 
 // See interop.js: guarantees we get the Resolver class, not the module object.
 const Resolver = unwrapDefault(resolverModule);
 
-export function createResolver(requestTwg) {
+// `requestTwg(query, variables)` and `requestJira(path, options)` are injected so tests can pass fakes.
+export function createResolver(requestTwg, requestJira) {
   const resolver = new Resolver();
 
-  // ---- SAMPLE DATA ----
-  resolver.define('get-stalled-deals', ({ payload }) => getStalledDeals(payload?.days));
-  resolver.define('get-pending-handoffs', ({ payload }) => getPendingHandoffs(payload?.stage));
-  resolver.define('get-team-workload', ({ payload }) => getSampleTeamWorkload(payload?.teamName));
-  resolver.define('get-deal-status', ({ payload }) => getDealStatus(payload?.dealRef));
+  // ---- Jira (deals = issues labelled "deal", handoffs = issues labelled "handoff") ----
 
-  // ---- LIVE Teamwork Graph (runs as the current user) ----
+  // One call that feeds all three Control Center tabs, so Jira is searched once.
+  // `empty` is true only when the site has NO deal issues at all (open or closed):
+  // the UI then offers to load sample deals.
+  resolver.define('get-dashboard', async ({ payload }) => {
+    const portfolio = await loadPortfolio(requestJira);
+    if (portfolio.status !== 'OK') return portfolio;
+    let empty = false;
+    if (portfolio.deals.length === 0 && portfolio.handoffs.length === 0) {
+      const any = await siteHasDeals(requestJira);
+      if (any.status !== 'OK') return { status: 'ERROR', dataLabel: JIRA_ERROR_LABEL, error: any.error };
+      empty = !any.hasDeals;
+    }
+    return {
+      status: 'OK',
+      dataLabel: portfolio.dataLabel,
+      empty,
+      stalled: stalledDealsView(portfolio, payload?.days),
+      handoffs: pendingHandoffsView(portfolio, payload?.stage),
+      workload: workloadView(portfolio, payload?.teamName)
+    };
+  });
+
+  // Deal Intelligence panel: the deal (or the deal of a handoff) behind one issue key.
+  resolver.define('get-deal-status', async ({ payload }) =>
+    dealStatusView(await loadDealByKey(requestJira, payload?.dealRef))
+  );
+
+  // ---- "Load sample deals" (only runs when the user presses the button and confirms) ----
+  resolver.define('list-sample-projects', () => listCreateProjects(requestJira));
+  resolver.define('seed-sample-deals', ({ payload, context }) =>
+    loadSampleDeals(requestJira, { projectKey: payload?.projectKey, accountId: context.accountId })
+  );
+
+  // ---- Teamwork Graph (runs as the current user) ----
   resolver.define('get-twg-workload', ({ context }) =>
     fetchMyWorkload(requestTwg, context.accountId)
   );

@@ -1,3 +1,5 @@
+> **Note (development build 5.3.0):** the steps below describe the production 4.2.0 build, which uses built-in sample deals. In the development build the Control Center reads deals from Jira and, on an empty site, offers a **Load sample deals** button (see the README, "Jira data model").
+
 # Judge guide (one path)
 
 Demo video: https://youtu.be/_VbN7mEWnM4

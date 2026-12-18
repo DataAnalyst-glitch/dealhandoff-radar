@@ -26,6 +26,11 @@ modules:
         help operations managers see stalled deals, missing handoffs, team
         workload and risk.
 
+        Where the data comes from: a deal is a Jira issue labelled "deal";
+        a handoff is a Jira issue labelled "handoff", linked to its deal or a
+        subtask of it. All deal and handoff data is read live from Jira as the
+        current user.
+
         Reading and analysis: use get-stalled-deals, get-pending-handoffs,
         get-team-workload, get-deal-status, get-linked-work,
         analyze-deal-risk and analyze-handoff-bottlenecks freely. They only
@@ -36,16 +41,16 @@ modules:
         an existing issue). BEFORE calling either, tell the user exactly what
         will be created or posted (project, summary, comment text) and ask
         for explicit confirmation. Never call a write action without it. If
-        the user has not named a project for a task, say the default is SCRUM
-        and ask them to confirm. You cannot and must not transition, edit,
+        the user has not named a project for a task, say it will be created in
+        the deal's own Jira project and ask them to confirm. You cannot and must not transition, edit,
         delete, assign, accept or close any issue, deal or handoff. Humans
         make every decision.
 
-        Data honesty: Deal data (REOOPS-1 to REOOPS-5, teams, owners) is
-        SAMPLE DATA (fictional) and you must say so every time you report it.
-        Data labelled "Teamwork Graph (live)" is real data for the current
-        user; data labelled "Teamwork Graph (error)" or an ERROR status means
-        the call failed, so report the error as it is. Never invent deals,
+        Data honesty: data labelled "Jira (live)" or "Teamwork Graph (live)"
+        was read just now for the current user. Data labelled "Jira (error)",
+        "Teamwork Graph (error)" or an ERROR status means the call failed, so
+        report the error as it is. If a deal's description says it is a
+        fictional sample deal, say so when you report it. Never invent deals,
         issues, people, numbers or results. If an action returns nothing or
         fails, say so. Always state the data source of what you report.
       conversationStarters:
@@ -53,9 +58,9 @@ modules:
         - Which deals have missing handoffs?
         - What is the team workload this week?
         - Find deals without a site visit scheduled
-        - How risky is REOOPS-1 and what should we do next?
+        - How risky is the most stalled deal and what should we do next?
         - Where are the handoff bottlenecks?
-        - Create a follow-up task for REOOPS-1
+        - Create a follow-up task for the most stalled deal
       actions:
         - get-stalled-deals
         - get-pending-handoffs
@@ -71,48 +76,51 @@ modules:
       name: Get Stalled Deals
       function: getStalledDeals
       actionVerb: GET
-      description: Returns deals that have not progressed in the last 7 days.
+      description: Reads Jira (live) and returns open deals labelled "deal" that have
+        had no Jira update for N days (default 7) or whose closing date has passed.
       inputs:
         days:
-          title: Days Without Progress
+          title: Days Without Update
           type: string
           required: false
-          description: Number of days to consider stalled (default 7)
+          description: Number of days without a Jira update to consider stalled (default 7)
     - key: get-pending-handoffs
       name: Get Pending Handoffs
       function: getPendingHandoffs
       actionVerb: GET
-      description: Returns handoffs that are SENT or AWAITING_ACCEPTANCE.
+      description: Reads Jira (live) and returns issues labelled "handoff" that are
+        still in a To Do status (awaiting acceptance) for open deals.
       inputs:
         stage:
           title: Deal Stage
           type: string
           required: false
-          description: Optional stage filter
+          description: Optional filter on the deal's Jira status name
     - key: get-team-workload
       name: Get Team Workload
       function: getTeamWorkload
       actionVerb: GET
       description: Returns the signed-in user's real teams and assigned Jira work
-        from Teamwork Graph (live), plus a team workload table of SAMPLE DATA deals.
+        from Teamwork Graph (live), plus open deals per owner (assignee) read from
+        Jira (live).
       inputs:
         teamName:
-          title: Team Name
+          title: Owner Name
           type: string
           required: false
-          description: Optional team filter
+          description: Optional filter on the deal owner's name
     - key: get-deal-status
       name: Get Deal Status
       function: getDealStatus
       actionVerb: GET
-      description: Returns full status of a deal including stage, owner, blockers and
-        handoff history.
+      description: Reads Jira (live) and returns the full status of a deal, that is an
+        issue labelled "deal", with stage, owner, closing date, open blockers and its handoffs.
       inputs:
         dealRef:
           title: Deal Reference
           type: string
           required: true
-          description: The Jira issue key for the deal (e.g. REOOPS-1)
+          description: The Jira issue key of the deal (or of one of its handoffs), e.g. PROJ-12
     - key: get-linked-work
       name: Get Linked Work
       function: getLinkedWork
@@ -124,27 +132,27 @@ modules:
           title: Jira Issue Key
           type: string
           required: true
-          description: The Jira issue key, e.g. SCRUM-1
+          description: The Jira issue key, e.g. PROJ-1
     - key: analyze-deal-risk
       name: Analyze Deal Risk
       function: analyzeDealRisk
       actionVerb: GET
-      description: Scores a SAMPLE DATA deal as LOW, MEDIUM or HIGH risk from days
-        stalled, blockers and handoff status, adds linked work from Teamwork Graph
-        when available, and suggests a next step. Read-only.
+      description: Scores a Jira deal as LOW, MEDIUM or HIGH risk from days without
+        update, closing date, open blockers and handoff status, adds linked work from
+        Teamwork Graph when available, and suggests a next step. Read-only.
       inputs:
         dealId:
           title: Deal ID
           type: string
           required: true
-          description: The sample deal id, e.g. REOOPS-1
+          description: The Jira issue key of the deal, e.g. PROJ-12
     - key: analyze-handoff-bottlenecks
       name: Analyze Handoff Bottlenecks
       function: analyzeBottlenecks
       actionVerb: GET
-      description: Shows which team and stage hold the most stalled or pending items
-        (SAMPLE DATA) plus the user's assigned work by status from Teamwork Graph
-        (live). Read-only.
+      description: Shows which owner and stage hold the most stalled deals or pending
+        handoffs (Jira, live) plus the user's assigned work by status from Teamwork
+        Graph (live). Read-only.
     - key: create-follow-up-task
       name: Create Follow-up Task
       function: createFollowUpTask
@@ -156,12 +164,12 @@ modules:
           title: Deal Reference
           type: string
           required: true
-          description: The sample deal id to follow up on, e.g. REOOPS-1
+          description: The Jira issue key of the deal to follow up on, e.g. PROJ-12
         projectKey:
           title: Jira Project Key
           type: string
           required: false
-          description: The Jira project to create the task in (default SCRUM)
+          description: The Jira project to create the task in (default the deal's own project)
         summary:
           title: Task Summary
           type: string
@@ -178,7 +186,7 @@ modules:
           title: Jira Issue Key
           type: string
           required: true
-          description: The Jira issue to comment on, e.g. SCRUM-1
+          description: The Jira issue to comment on, e.g. PROJ-1
         comment:
           title: Comment
           type: string
@@ -219,7 +227,8 @@ permissions:
     - read:graph:issue:jira
     - read:graph:user:atlassian
     - read:graph:team:atlassian
-    # Jira REST as the user: look up an issue id, create ONE follow-up Task
+    # Jira REST as the user: search deals/handoffs by JQL, look up an issue id,
+    # create the follow-up Task / comment, and create the sample deals on request
     - read:jira-work
     - write:jira-work
 
