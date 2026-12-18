@@ -1,6 +1,6 @@
 # Judge guide (one path)
 
-Demo video: https://youtu.be/AVgYhLar7-Y (4:17, with captions provided: docs/demo.srt). It shows the live Control Center and its three tabs, the Deal Intelligence panel, the install and Load sample deals step, and the Rovo agent answering three questions, then humans decide, the Atlassian products used, and the impact. No write action is run in it.
+Demo video: https://youtu.be/HzvtavNgt1I (4:35, with captions provided: docs/demo.srt). It shows the live Control Center and its four tabs (Team Bottleneck first), the Deal Intelligence panel, the install and Load sample deals step, and the Rovo agent answering three questions, then humans decide, the Atlassian products used, and the impact. No write action is run in it.
 
 Deals and handoffs are read live from Jira as you (labelled **Jira (live)**). The sample deals the app can create are fictional and say so in their description. Items labelled **Teamwork Graph (live)** are real data for whoever is signed in.
 
@@ -42,7 +42,7 @@ A person in several teams counts in each team, so one owner in several teams mak
 | Item | Result |
 |---|---|
 | Unit tests (`npm test`) | 94 passing |
-| Team Bottleneck tab, why-stalled chips, capacity suggestion (`atlassianUserInTeams`, `atlassianTeamMembers`, `jiraWorkItemHierarchy`, `atlassianUserAssignedJiraWorkItems`) | verified live on the dev site (teams Buyer Services and Listing Ops); on production 4.5.0 (demo site, one owner in 10+ teams) the tab showed the "No single bottleneck" tie message with the shared stalled deals DHT-6 and DHT-11. Team-aware Rovo answers are unit-tested, not live-verified. |
+| Team Bottleneck tab, why-stalled chips, capacity suggestion (`atlassianUserInTeams`, `atlassianTeamMembers`, `jiraWorkItemHierarchy`, `atlassianUserAssignedJiraWorkItems`) | verified live on the dev site (teams Buyer Services and Listing Ops); on production 4.5.0 (demo site, one owner in 10+ teams) the tab showed the "No single bottleneck" tie message with the shared stalled deals DHT-6 and DHT-11. Rovo team answers verified live on production 4.5.0 (analyze-handoff-bottlenecks, one question); get-team-workload unit-tested. |
 | Control Center (stalled, pending, at risk, workload) and Deal Intelligence panel on Jira data | verified live on the dev site (dealhandoff) |
 | Production 4.4.0 (team views) and 4.5.0 (tie handling) deploys | both sites up to date after each (minor versions, no new scopes) |
 | Production 4.3.0 deploy | both sites up to date; demo site seeded in project DHT |

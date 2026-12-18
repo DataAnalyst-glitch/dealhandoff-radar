@@ -28,7 +28,7 @@
     <tr><th>Item</th><th>Result</th></tr>
     <tr><td>Assigned work from Teamwork Graph (Team Workload tab)</td><td>Verified live on production (app version 3.0.0)</td></tr>
     <tr><td>Linked and blocking work from Teamwork Graph (issue panel)</td><td>Verified live on production (3.0.0)</td></tr>
-    <tr><td>Team views (<code>atlassianUserInTeams</code>, <code>atlassianTeamMembers</code>, <code>jiraWorkItemHierarchy</code>, <code>atlassianUserAssignedJiraWorkItems</code>): Team Bottleneck, blocker chips, capacity suggestion</td><td>Verified live on the development site; on production 4.5.0 (one owner in 10+ teams) it showed the "No single bottleneck" tie message. Team-aware Rovo answers are unit-tested, not live-verified. Needs at least one Atlassian team containing a deal assignee; otherwise an explicit empty state. Read-only, no storage, no egress, 9 actions, 94 tests.</td></tr>
+    <tr><td>Team views (<code>atlassianUserInTeams</code>, <code>atlassianTeamMembers</code>, <code>jiraWorkItemHierarchy</code>, <code>atlassianUserAssignedJiraWorkItems</code>): Team Bottleneck, blocker chips, capacity suggestion</td><td>Verified live on the development site; on production 4.5.0 (one owner in 10+ teams) it showed the "No single bottleneck" tie message. Rovo team answers verified live on production 4.5.0 (analyze-handoff-bottlenecks, one question); get-team-workload unit-tested. Needs at least one Atlassian team containing a deal assignee; otherwise an explicit empty state. Read-only, no storage, no egress, 9 actions, 94 tests.</td></tr>
     <tr><td>Teams from Teamwork Graph</td><td>Query accepted by Teamwork Graph</td></tr>
     <tr><td>Rovo actions: stalled deals, deal risk, handoff bottlenecks, team workload, linked work, create task, add comment</td><td>Verified live in Rovo on the Forge demo site (production 4.2.0, SAMPLE DATA). Writes ran only after the Rovo &ldquo;Please review&rdquo; confirmation. The live test used the Forge demo site because Rovo is not available on Free-plan sites.</td></tr>
     <tr><td>Writes</td><td>Use <code>read:jira-work</code> and <code>write:jira-work</code>, only after explicit confirmation in Rovo</td></tr>
@@ -38,7 +38,7 @@
   <ul>
     <li><a href="https://github.com/DataAnalyst-glitch/dealhandoff-radar">Source code (GitHub)</a></li>
     <li><a href="https://github.com/DataAnalyst-glitch/dealhandoff-radar/blob/main/docs/JUDGE_GUIDE.md">Judge guide</a> &middot; <a href="https://github.com/DataAnalyst-glitch/dealhandoff-radar/blob/main/docs/PRIVACY.md">Privacy</a> &middot; <a href="https://github.com/DataAnalyst-glitch/dealhandoff-radar/blob/main/docs/TERMS.md">Terms</a> &middot; <a href="https://github.com/DataAnalyst-glitch/dealhandoff-radar/blob/main/docs/SUPPORT.md">Support</a></li>
-    <li>Demo video: <a href="https://youtu.be/AVgYhLar7-Y">https://youtu.be/AVgYhLar7-Y</a> (4:17, with captions: <a href="demo.srt">demo.srt</a>)</li>
+    <li>Demo video: <a href="https://youtu.be/HzvtavNgt1I">https://youtu.be/HzvtavNgt1I</a> (4:35, with captions: <a href="demo.srt">demo.srt</a>)</li>
   </ul>
   <p>License: MIT.</p>
 </body>
