@@ -152,23 +152,37 @@ function TeamBottleneckTab({ insights }) {
       )}
       {insights.capped && (
         <div style={{ color: '#974F0C', fontSize: '12px', marginBottom: '12px' }}>
-          Safety cap reached (max {insights.caps.users} people, {insights.caps.teams} teams): the view is partial.
+          Safety cap reached (max {insights.caps.users} people, {insights.caps.teams} teams) and it left out teams or people holding stalled work: the view is partial.
         </div>
       )}
-      {insights.bottleneckTeam ? (
-        <div style={{ background: '#FFEBE6', border: '1px solid #BF2600', borderRadius: '6px', padding: '12px 16px', marginBottom: '16px', fontSize: '14px', color: '#172B4D' }}>
-          <strong>Bottleneck team: {insights.bottleneckTeam}</strong>
-          {insights.tie && <span> (tied with {insights.tie.filter((n) => n !== insights.bottleneckTeam).join(', ')})</span>}
-          <span> — it holds the most stalled deals and pending handoffs.</span>
+      {/* The banner text is built by the backend: a single team is named only when it strictly has the most. */}
+      {insights.bottleneck.kind !== 'none' ? (
+        <div style={{
+          background: insights.bottleneck.kind === 'single' ? '#FFEBE6' : '#FFFAE6',
+          border: `1px solid ${insights.bottleneck.kind === 'single' ? '#BF2600' : '#FF8B00'}`,
+          borderRadius: '6px', padding: '12px 16px', marginBottom: '16px', fontSize: '14px', color: '#172B4D'
+        }}>
+          <strong>{insights.bottleneck.text}</strong>
+          {insights.bottleneck.kind === 'tie' && (
+            <div style={{ marginTop: '6px', fontSize: '13px' }}>
+              Tied teams: {insights.bottleneck.teams.join(', ')}.
+            </div>
+          )}
+          {(insights.bottleneck.dealKeys.length > 0 || insights.bottleneck.handoffKeys.length > 0) && (
+            <div style={{ marginTop: '6px', fontSize: '13px' }}>
+              {insights.bottleneck.kind === 'tie' ? 'Shared' : 'Its'} stalled deals: {insights.bottleneck.dealKeys.join(', ') || 'none'}.
+              {' '}Pending handoffs: {insights.bottleneck.handoffKeys.join(', ') || 'none'}.
+            </div>
+          )}
           {insights.bottleneckBlockers.length > 0 && (
             <div style={{ marginTop: '6px', fontSize: '13px' }}>
-              Open linked work behind its stalled deals (Teamwork Graph):{' '}
+              Open linked work behind {insights.bottleneck.kind === 'tie' ? 'them' : 'its stalled deals'} (Teamwork Graph):{' '}
               {insights.bottleneckBlockers.map((b) => `${b.key} ${b.title} [${b.stage}] on ${b.dealRef}`).join(' · ')}
             </div>
           )}
         </div>
       ) : (
-        <p style={{ color: '#6B778C', fontSize: '13px' }}>No team holds stalled deals or pending handoffs right now.</p>
+        <p style={{ color: '#6B778C', fontSize: '13px' }}>{insights.bottleneck.text}</p>
       )}
       {insights.teams.length === 0 && (
         <p style={{ color: '#6B778C', fontSize: '13px' }}>
@@ -176,6 +190,9 @@ function TeamBottleneckTab({ insights }) {
         </p>
       )}
       {insights.teams.map((t) => <TeamCard key={t.teamId} team={t} />)}
+      {insights.hiddenTeams > 0 && (
+        <p style={{ fontSize: '12px', color: '#6B778C' }}>{insights.hiddenTeams} other team{insights.hiddenTeams === 1 ? ' has' : 's have'} no deals or handoffs.</p>
+      )}
       {(none.openDeals > 0 || none.stalled + none.pendingHandoffs > 0) && (
         <div style={{ background: '#F4F5F7', border: '1px dashed #97A0AF', borderRadius: '6px', padding: '16px', marginBottom: '12px' }}>
           <strong>No Teamwork Graph team</strong>

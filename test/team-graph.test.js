@@ -248,3 +248,130 @@ test('no new Rovo actions: the manifest still has exactly 9', async () => {
   const m = readFileSync(new URL('../manifest.yml', import.meta.url), 'utf8');
   assert.equal((m.match(/^\s+actionVerb:/gm) || []).length, 9);
 });
+
+// ================= Headline fix: strict winner, ties, hidden empty teams, cap priority =================
+
+// A fake graph where the caller decides each person's teams and each team's members.
+const customTwg = (teamsByUser, membersByTeam) => async (query, v) => {
+  if (query.includes('atlassianUserInTeams')) {
+    const teams = teamsByUser[uid(v)] || [];
+    return ok({ atlassianUserInTeams: { edges: teams.map((t) => ({ node: { __typename: 'AtlassianTeam', id: t, displayName: t.replace('ari:cloud:identity::team/', '') } })), pageInfo: { hasNextPage: false } } });
+  }
+  if (query.includes('atlassianTeamMembers')) {
+    return ok({ atlassianTeamMembers: { edges: (membersByTeam[v.teamAri] || []).map((m) => ({ node: { __typename: 'AtlassianUser', accountId: m, name: m } })), pageInfo: { hasNextPage: false } } });
+  }
+  return ok({ atlassianUserAssignedJiraWorkItems: { edges: [], pageInfo: { hasNextPage: false } } });
+};
+const T = (n) => `ari:cloud:identity::team/${n}`;
+
+test('headline: a single team is named only when it strictly has the most (dev-like data)', async () => {
+  const p = portfolio();
+  const g = await loadTeamGraph(makeTwg(), p.deals.map((d) => d.assigneeId));
+  const b = buildTeamBottlenecks(p, g);
+  assert.equal(b.bottleneck.kind, 'single');
+  assert.deepEqual(b.bottleneck.teams, ['Listing Ops']);
+  assert.match(b.bottleneck.text, /^Bottleneck team: Listing Ops holds the most/);
+  assert.equal(b.tie, null);
+});
+
+test('headline: owner in several teams -> tie is reported plainly, shared deals and blockers listed once', async () => {
+  // Multi owns the only stalled deal and belongs to three teams, so every team counts the same deal.
+  const stalled = issue('DH-1', 'Plot 42', { category: 'indeterminate', assignee: 'Multi', due: '2026-12-10', links: [isBlockedBy('DH-9', 'new', 'KYC pending')] });
+  const p = buildPortfolio([stalled], [], NOW);
+  const teams = { 'acc-Multi': [T('Alpha'), T('Beta'), T('Gamma')] };
+  const twg = customTwg(teams, { [T('Alpha')]: ['acc-Multi'], [T('Beta')]: ['acc-Multi'], [T('Gamma')]: ['acc-Multi'] });
+  const hier = { hierarchy: { 10001: [{ key: 'DH-9', summary: 'KYC pending', status: 'To Do' }] } };
+  const insights = await buildTeamInsights(async (q, v) => (q.includes('jiraWorkItemHierarchy') ? makeTwg(hier)(q, v) : twg(q, v)), p, CLOUD);
+  assert.equal(insights.bottleneck.kind, 'tie');
+  assert.equal(insights.bottleneckTeam, null, 'no single team is named on a tie');
+  assert.ok(insights.teams.every((t) => !t.isBottleneck));
+  assert.deepEqual(insights.tie, ['Alpha', 'Beta', 'Gamma']);
+  assert.equal(
+    insights.bottleneck.text,
+    'No single bottleneck: 3 teams share the same stalled deals (because the owner belongs to several teams).'
+  );
+  assert.deepEqual(insights.bottleneck.dealKeys, ['DH-1'], 'shared deals once, not per team');
+  assert.deepEqual(insights.bottleneckBlockers.map((b) => `${b.dealRef}:${b.key}`), ['DH-1:DH-9'], 'blockers once, not per team');
+});
+
+test('headline: a tie on different deals does not claim the owner is shared', () => {
+  const graph = {
+    names: {}, workByUser: {},
+    teams: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }],
+    membersByTeam: { a: [{ accountId: 'acc-Priya', name: 'Priya' }], b: [{ accountId: 'acc-Anita', name: 'Anita' }] },
+    teamsByUser: { 'acc-Priya': [{ id: 'a', name: 'A' }], 'acc-Anita': [{ id: 'b', name: 'B' }] }
+  };
+  const p = buildPortfolio([
+    issue('DH-1', 'x', { category: 'indeterminate', assignee: 'Priya', due: '2026-12-01' }),
+    issue('DH-2', 'y', { category: 'indeterminate', assignee: 'Anita', due: '2026-12-01' })
+  ], [], NOW);
+  const b = buildTeamBottlenecks(p, graph);
+  assert.equal(b.bottleneck.kind, 'tie');
+  assert.equal(b.bottleneck.text, 'No single bottleneck: 2 teams are tied with 1 stalled deals and pending handoffs each.');
+});
+
+test('teams with no open deal and no pending handoff are hidden and counted', () => {
+  const graph = {
+    names: {}, workByUser: {},
+    teams: [{ id: 'a', name: 'Active' }, { id: 'z', name: 'Quiet' }],
+    membersByTeam: { a: [{ accountId: 'acc-Priya', name: 'Priya' }], z: [{ accountId: 'acc-Nobody', name: 'Nobody' }] },
+    teamsByUser: { 'acc-Priya': [{ id: 'a', name: 'Active' }] }
+  };
+  const p = buildPortfolio([issue('DH-1', 'x', { category: 'indeterminate', assignee: 'Priya', due: '2026-12-01' })], [], NOW);
+  const b = buildTeamBottlenecks(p, graph);
+  assert.deepEqual(b.teams.map((t) => t.name), ['Active']);
+  assert.equal(b.hiddenTeams, 1);
+  assert.equal(b.bottleneck.kind, 'single');
+});
+
+test('no stalled work: kind none, no team named, no tie', async () => {
+  const p = buildPortfolio([issue('DH-1', 'x', { category: 'indeterminate', assignee: 'Priya', due: '2027-06-01' })], [], NOW);
+  const b = buildTeamBottlenecks(p, await loadTeamGraph(makeTwg(), ['acc-Priya']));
+  assert.equal(b.bottleneck.kind, 'none');
+  assert.equal(b.bottleneckTeam, null);
+  assert.equal(b.tie, null);
+});
+
+test('cap priority: teams of people with stalled deals are kept first; cap notice only when it cuts something that matters', async () => {
+  const many = (prefix, n) => Array.from({ length: n }, (_, i) => T(`${prefix}${String(i).padStart(2, '0')}`));
+  // Calm owner is in 11 teams (names sort BEFORE the stalled owner's team); stalled owner is in 1 team.
+  const teamsByUser = { 'acc-Calm': many('A', 11), 'acc-Hot': [T('Z-hot')] };
+  const weights = { 'acc-Calm': { hold: 0, open: 3 }, 'acc-Hot': { hold: 2, open: 2 } };
+  const g = await loadTeamGraph(customTwg(teamsByUser, {}), ['acc-Calm', 'acc-Hot'], weights);
+  assert.equal(g.teams.length, 10);
+  assert.equal(g.teams[0].name, 'Z-hot', 'the stalled owner\'s team comes first although it sorts last by name');
+  assert.equal(g.capped, false, 'only teams without stalled work were cut, so no notice');
+
+  // Now the stalled owner is in 11 teams: a cut team does hold stalled work, so the notice shows.
+  const g2 = await loadTeamGraph(customTwg({ 'acc-Hot': many('H', 11) }, {}), ['acc-Hot'], { 'acc-Hot': { hold: 2, open: 2 } });
+  assert.equal(g2.teams.length, 10);
+  assert.equal(g2.capped, true);
+});
+
+test('cap priority: when there are too many owners, those with stalled work are read first', async () => {
+  const ids = Array.from({ length: 30 }, (_, i) => `acc-u${String(i).padStart(2, '0')}`);
+  const weights = Object.fromEntries(ids.map((id) => [id, { hold: 0, open: 1 }]));
+  weights['acc-u29'] = { hold: 3, open: 3 }; // last in the list, but the one with stalled work
+  const calls = [];
+  const twg = async (q, v) => { calls.push(q.includes('atlassianUserInTeams') ? uid(v) : null); return customTwg({}, {})(q, v); };
+  const g = await loadTeamGraph(twg, ids, weights);
+  assert.ok(calls.includes('acc-u29'), 'the owner of stalled work is not dropped by the cap');
+  assert.equal(g.capped, false, 'only owners without stalled work were cut');
+  const g2 = await loadTeamGraph(customTwg({}, {}), ids); // no weights: every cut counts
+  assert.equal(g2.capped, true);
+});
+
+test('rovo team view says plainly when there is no single bottleneck', async () => {
+  const stalled = issue('DH-1', 'Plot 42', { category: 'indeterminate', assignee: 'Multi', due: '2026-12-10' });
+  const twg = customTwg({ 'acc-Multi': [T('Alpha'), T('Beta')] }, { [T('Alpha')]: ['acc-Multi'], [T('Beta')]: ['acc-Multi'] });
+  const jira = async (path, options = {}) => {
+    const body = JSON.parse(options.body);
+    return { ok: true, status: 200, json: async () => ({ issues: body.jql.startsWith('labels = "deal"') ? [stalled] : [], isLast: true }) };
+  };
+  const actions = createActions(twg, jira);
+  for (const r of [await actions.analyzeBottlenecks({}, ctx), await actions.getTeamWorkload({}, ctx)]) {
+    assert.equal(r.teamInsights.bottleneck.kind, 'tie');
+    assert.equal(r.teamInsights.bottleneckTeam, null);
+    assert.match(r.teamInsights.bottleneck.text, /^No single bottleneck/);
+  }
+});

@@ -38,11 +38,13 @@ modules:
 
         Teams: get-team-workload and analyze-handoff-bottlenecks also return
         "teamInsights" from Teamwork Graph: the user's teams and members, which
-        team holds the most stalled deals and pending handoffs (the bottleneck
-        team), the open linked work behind its stalled deals, and the
+        team strictly holds the most stalled deals and pending handoffs (the
+        bottleneck team), the open linked work behind its stalled deals, and the
         least-loaded teammate as a read-only suggestion. When asked about
-        bottlenecks or workload, name the bottleneck team and its blockers from
-        that data, and never reassign anyone yourself.
+        bottlenecks or workload, report teamInsights.bottleneck: name a team
+        only when its kind is "single"; when it is "tie", say plainly that there
+        is no single bottleneck and name the shared stalled deals and their
+        blockers once. Never reassign anyone yourself.
 
         Writing: you have exactly two write actions, create-follow-up-task
         (creates one Jira Task) and add-handoff-comment (adds one comment to
