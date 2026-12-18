@@ -118,6 +118,9 @@ export function daysUntil(dueDate, now) {
 function baseIssue(issue) {
   const f = issue.fields || {};
   return {
+    // Numeric Jira issue id (needed to build the Teamwork Graph ARI) and the
+    // assignee's accountId (needed to look the person up in Teamwork Graph).
+    id: issue.id || null,
     key: issue.key,
     title: f.summary || issue.key,
     project: f.project?.key || null,
@@ -126,6 +129,7 @@ function baseIssue(issue) {
     // indeterminate (In Progress) and done.
     statusCategory: f.status?.statusCategory?.key || 'new',
     assignee: f.assignee?.displayName || null,
+    assigneeId: f.assignee?.accountId || null,
     labels: Array.isArray(f.labels) ? f.labels : []
   };
 }

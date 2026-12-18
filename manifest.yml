@@ -36,6 +36,14 @@ modules:
         analyze-deal-risk and analyze-handoff-bottlenecks freely. They only
         read.
 
+        Teams: get-team-workload and analyze-handoff-bottlenecks also return
+        "teamInsights" from Teamwork Graph: the user's teams and members, which
+        team holds the most stalled deals and pending handoffs (the bottleneck
+        team), the open linked work behind its stalled deals, and the
+        least-loaded teammate as a read-only suggestion. When asked about
+        bottlenecks or workload, name the bottleneck team and its blockers from
+        that data, and never reassign anyone yourself.
+
         Writing: you have exactly two write actions, create-follow-up-task
         (creates one Jira Task) and add-handoff-comment (adds one comment to
         an existing issue). BEFORE calling either, tell the user exactly what

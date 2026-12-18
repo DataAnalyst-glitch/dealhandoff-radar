@@ -77,6 +77,160 @@ function TwgList({ title, part, render }) {
   );
 }
 
+
+// ---- Teamwork Graph team insights (Team Bottleneck tab, stalled-deal chips) ----
+
+// Small pill used for counts.
+function Pill({ children, color = '#42526E', bg = '#EBECF0' }) {
+  return (
+    <span style={{ background: bg, color, padding: '2px 8px', borderRadius: '10px', fontSize: '11px', marginRight: '6px' }}>
+      {children}
+    </span>
+  );
+}
+
+// One Teamwork Graph team: members with their open Jira work, plus the stalled /
+// pending-handoff counts that decide the bottleneck. `team` comes from get-team-insights.
+function TeamCard({ team }) {
+  const hot = team.isBottleneck;
+  return (
+    <div style={{
+      background: hot ? '#FFEBE6' : '#FAFBFC', border: `${hot ? 2 : 1}px solid ${hot ? '#BF2600' : '#DFE1E6'}`,
+      borderRadius: '6px', padding: '16px', marginBottom: '12px'
+    }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+        <strong style={{ fontSize: '15px' }}>👥 {team.name}</strong>
+        {hot && <span style={{ background: '#BF2600', color: 'white', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 'bold' }}>BOTTLENECK TEAM</span>}
+      </div>
+      <div style={{ marginTop: '8px' }}>
+        <Pill>{team.openDeals} open deal{team.openDeals === 1 ? '' : 's'}</Pill>
+        <Pill color="#BF2600" bg="#FFEBE6">{team.stalled} stalled</Pill>
+        <Pill color="#974F0C" bg="#FFF0B3">{team.pendingHandoffs} pending handoff{team.pendingHandoffs === 1 ? '' : 's'}</Pill>
+      </div>
+      <div style={{ marginTop: '8px', fontSize: '13px', color: '#172B4D' }}>
+        <strong>Members: </strong>
+        {team.members.length === 0
+          ? <span style={{ color: '#6B778C' }}>none returned by Teamwork Graph</span>
+          : team.members.map((m) => `${m.name} (${m.openWork === null ? 'workload n/a' : `${m.openWork} open`})`).join(' · ')}
+      </div>
+      {(team.dealKeys.length > 0 || team.handoffKeys.length > 0) && (
+        <div style={{ marginTop: '6px', fontSize: '12px', color: '#6B778C' }}>
+          {team.dealKeys.length > 0 && <>Stalled deals: {team.dealKeys.join(', ')}. </>}
+          {team.handoffKeys.length > 0 && <>Pending handoffs: {team.handoffKeys.join(', ')}.</>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Headline tab: stalled deals and pending handoffs grouped by Teamwork Graph team.
+function TeamBottleneckTab({ insights }) {
+  if (!insights) {
+    return <p style={{ color: '#6B778C' }}>Reading teams from Teamwork Graph...</p>;
+  }
+  const label = insights.dataLabel || 'Teamwork Graph (error)';
+  if (!insights.teams) {
+    return (
+      <div>
+        <div style={{ marginBottom: '12px' }}><SourceTag twgLabel={label} /></div>
+        <p style={{ color: '#BF2600', fontSize: '13px' }}>Could not build the team view: {insights.error || 'unknown error'}</p>
+      </div>
+    );
+  }
+  const none = insights.noTeam;
+  return (
+    <div>
+      <div style={{ marginBottom: '12px' }}>
+        <SourceTag twgLabel={label} />{' '}
+        <span style={{ fontSize: '12px', color: '#6B778C' }}>Teams and members: Teamwork Graph. Deals and handoffs: Jira (live).</span>
+      </div>
+      {(insights.errors || []).length > 0 && (
+        <div style={{ color: '#BF2600', fontSize: '12px', marginBottom: '12px' }}>
+          Some Teamwork Graph calls failed, so numbers may be incomplete:
+          {insights.errors.map((e, i) => <div key={i}>• {e.what}: {e.error}</div>)}
+        </div>
+      )}
+      {insights.capped && (
+        <div style={{ color: '#974F0C', fontSize: '12px', marginBottom: '12px' }}>
+          Safety cap reached (max {insights.caps.users} people, {insights.caps.teams} teams): the view is partial.
+        </div>
+      )}
+      {insights.bottleneckTeam ? (
+        <div style={{ background: '#FFEBE6', border: '1px solid #BF2600', borderRadius: '6px', padding: '12px 16px', marginBottom: '16px', fontSize: '14px', color: '#172B4D' }}>
+          <strong>Bottleneck team: {insights.bottleneckTeam}</strong>
+          {insights.tie && <span> (tied with {insights.tie.filter((n) => n !== insights.bottleneckTeam).join(', ')})</span>}
+          <span> — it holds the most stalled deals and pending handoffs.</span>
+          {insights.bottleneckBlockers.length > 0 && (
+            <div style={{ marginTop: '6px', fontSize: '13px' }}>
+              Open linked work behind its stalled deals (Teamwork Graph):{' '}
+              {insights.bottleneckBlockers.map((b) => `${b.key} ${b.title} [${b.stage}] on ${b.dealRef}`).join(' · ')}
+            </div>
+          )}
+        </div>
+      ) : (
+        <p style={{ color: '#6B778C', fontSize: '13px' }}>No team holds stalled deals or pending handoffs right now.</p>
+      )}
+      {insights.teams.length === 0 && (
+        <p style={{ color: '#6B778C', fontSize: '13px' }}>
+          Teamwork Graph returned no team for any deal owner, so nothing can be grouped by team. Create teams in Atlassian Administration and add the deal owners to them.
+        </p>
+      )}
+      {insights.teams.map((t) => <TeamCard key={t.teamId} team={t} />)}
+      {(none.openDeals > 0 || none.stalled + none.pendingHandoffs > 0) && (
+        <div style={{ background: '#F4F5F7', border: '1px dashed #97A0AF', borderRadius: '6px', padding: '16px', marginBottom: '12px' }}>
+          <strong>No Teamwork Graph team</strong>
+          <div style={{ marginTop: '6px', fontSize: '13px', color: '#42526E' }}>
+            {none.owners.join(', ') || 'none'} · {none.openDeals} open deal{none.openDeals === 1 ? '' : 's'} · {none.stalled} stalled · {none.pendingHandoffs} pending handoff{none.pendingHandoffs === 1 ? '' : 's'}
+          </div>
+        </div>
+      )}
+      <p style={{ fontSize: '11px', color: '#6B778C' }}>{insights.note}</p>
+    </div>
+  );
+}
+
+// Inline under a stalled deal: why it is stalled (linked work from Teamwork Graph)
+// and who in the owner's team has capacity (read-only suggestion).
+function StalledInsight({ insight, loading }) {
+  if (loading) return <div style={{ marginTop: '8px', fontSize: '12px', color: '#6B778C' }}>Reading linked work and team from Teamwork Graph...</div>;
+  if (!insight) return null;
+  const lw = insight.linkedWork;
+  const cap = insight.capacity;
+  return (
+    <div style={{ marginTop: '10px', borderTop: '1px dashed #DFE1E6', paddingTop: '8px', fontSize: '12px' }}>
+      <div>
+        <strong style={{ color: '#172B4D' }}>Why stalled: </strong>
+        {lw.status !== 'OK' ? (
+          <span style={{ color: '#BF2600' }}>Teamwork Graph (error): {lw.error}</span>
+        ) : lw.items.length === 0 ? (
+          <span style={{ color: '#6B778C' }}>Teamwork Graph (live): no linked work found, so nothing there explains the stall.</span>
+        ) : lw.items.map((i) => (
+          <span key={i.key} style={{
+            display: 'inline-block', margin: '0 6px 4px 0', padding: '2px 8px', borderRadius: '10px',
+            background: i.done ? '#EBECF0' : i.blocker ? '#FFEBE6' : '#DEEBFF',
+            color: i.done ? '#6B778C' : i.blocker ? '#BF2600' : '#0747A6',
+            textDecoration: i.done ? 'line-through' : 'none'
+          }}>
+            {i.blocker ? '⛔ blocker ' : '🔗 linked '}{i.key} {i.title} [{i.stage}]
+          </span>
+        ))}
+      </div>
+      <div style={{ marginTop: '4px' }}>
+        <strong style={{ color: '#172B4D' }}>Who has capacity: </strong>
+        {cap.status === 'OK' ? (
+          <span style={{ color: '#006644' }}>
+            {cap.suggestion.name} ({cap.suggestion.team}) has the fewest open items: {cap.suggestion.openWork}
+            {typeof cap.ownerOpenWork === 'number' ? ` vs ${cap.ownerOpenWork} for the owner` : ''}.
+            {' '}Suggestion only; nothing is reassigned.
+          </span>
+        ) : (
+          <span style={{ color: '#6B778C' }}>{cap.reason}</span>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // Shown only when the Jira site has no issue labelled "deal". Offers to create fictional
 // sample deals in a project the user picks, after an explicit confirmation.
 function EmptyState({ onLoaded }) {
@@ -193,7 +347,8 @@ export default function App() {
   const [isEmpty, setIsEmpty] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
-  const [activeTab, setActiveTab] = useState('stalled');
+  const [teamInsights, setTeamInsights] = useState(null);
+  const [activeTab, setActiveTab] = useState('teams');
 
   // Reads deals and handoffs from Jira (one call) and workload from Teamwork Graph.
   const load = () => {
@@ -217,7 +372,15 @@ export default function App() {
     }).catch((e) => { setLoadError(String(e?.message || e)); setLoading(false); });
   };
 
-  useEffect(load, []);
+  // Teamwork Graph team view. Loaded separately so the Jira tabs show first.
+  const loadTeams = () => {
+    setTeamInsights(null);
+    invoke('get-team-insights', {})
+      .then(setTeamInsights)
+      .catch((e) => setTeamInsights({ dataLabel: 'Teamwork Graph (error)', status: 'ERROR', error: String(e?.message || e) }));
+  };
+
+  useEffect(() => { load(); loadTeams(); }, []);
 
   if (loading) {
     return (
@@ -228,6 +391,7 @@ export default function App() {
   }
 
   const tabs = [
+    { id: 'teams', label: 'Team Bottleneck' },
     { id: 'stalled', label: `Stalled Deals (${stalledDeals.length})` },
     { id: 'handoffs', label: `Pending Handoffs (${pendingHandoffs.length})` },
     { id: 'workload', label: `Team Workload (${teamWorkload.length})` },
@@ -282,7 +446,9 @@ export default function App() {
         ))}
       </div>
 
-      {activeTab !== 'workload' && <div style={{ marginBottom: '12px' }}><SourceTag twgLabel={jiraLabel} /></div>}
+      {activeTab !== 'workload' && activeTab !== 'teams' && <div style={{ marginBottom: '12px' }}><SourceTag twgLabel={jiraLabel} /></div>}
+
+      {activeTab === 'teams' && <TeamBottleneckTab insights={teamInsights} />}
 
       {activeTab === 'stalled' && (
         <div>
@@ -309,6 +475,10 @@ export default function App() {
               <div style={{ marginTop: '6px', fontSize: '13px', color: '#0052CC' }}>
                 → {deal.nextAction}
               </div>
+              <StalledInsight
+                loading={!teamInsights}
+                insight={teamInsights?.stalledDeals?.find((x) => x.dealRef === deal.dealRef)}
+              />
             </div>
           ))}
         </div>

@@ -29,6 +29,7 @@ import {
 } from './deals.js';
 import { fetchMyWorkload, fetchLinkedWork, TWG_ERROR_LABEL } from './twg.js';
 import { resolveCloudId } from './cloud-id.js';
+import { buildTeamInsights } from './team-graph.js';
 import { scoreDealRisk, countHolds, groupByStatus } from './analysis.js';
 import {
   normaliseProjectKey,
@@ -63,6 +64,15 @@ async function linkedWorkForKey(requestTwg, requestJira, issueKey, context) {
   return fetchLinkedWork(requestTwg, site.cloudId, lookup.issueId);
 }
 
+// Team-aware picture for Rovo: teams from Teamwork Graph with their stalled deals,
+// pending handoffs, blockers and the least-loaded teammate. Returns an
+// "(error)" object (never made-up data) when Jira could not be read.
+async function teamInsightsFor(requestTwg, requestJira, portfolio, context) {
+  if (portfolio.status !== 'OK') return { dataLabel: TWG_ERROR_LABEL, status: 'ERROR', error: 'Deals could not be read from Jira, so teams cannot be matched to them.' };
+  const site = await resolveCloudId(context, requestJira);
+  return buildTeamInsights(requestTwg, portfolio, site.cloudId);
+}
+
 // `requestTwg(query, variables)` and `requestJira(path, options)` are injected
 // so tests can pass fakes; in production both run as the current user.
 export function createActions(requestTwg, requestJira) {
@@ -87,8 +97,11 @@ export function createActions(requestTwg, requestJira) {
         fetchMyWorkload(requestTwg, context?.principal?.accountId),
         loadPortfolio(requestJira)
       ]);
+      // Team-aware part: same graph helpers as the Control Center "Team Bottleneck" tab.
+      const teamInsights = await teamInsightsFor(requestTwg, requestJira, portfolio, context);
       return {
         teamworkGraph,
+        teamInsights,
         dealWorkload: portfolio.status === 'OK' ? workloadView(portfolio, payload.teamName) : portfolio
       };
     },
@@ -157,7 +170,9 @@ export function createActions(requestTwg, requestJira) {
           byStage
         };
       }
-      return { jiraDeals, teamworkGraph: live };
+      // Which TEAM is the bottleneck, and what blocks its stalled deals (Teamwork Graph).
+      const teamInsights = await teamInsightsFor(requestTwg, requestJira, portfolio, context);
+      return { jiraDeals, teamworkGraph: live, teamInsights };
     },
 
     // ---------------- WRITE (Rovo confirms first) ----------------

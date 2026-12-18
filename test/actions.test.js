@@ -167,7 +167,8 @@ test('analyze-handoff-bottlenecks combines Jira holds with live assigned work', 
   const noUser = await actions.analyzeBottlenecks({}, {});
   assert.equal(noUser.teamworkGraph.dataLabel, 'Teamwork Graph (error)');
   assert.equal(noUser.jiraDeals.dataLabel, 'Jira (live)');
-  assert.equal(nonSearch().length, 0);
+  // Read-only: the only non-search call allowed is the GET that finds the site id.
+  assert.equal(nonSearch().filter((c) => c.method !== 'GET').length, 0);
 });
 
 test('create-follow-up-task creates exactly one labelled Task, by default in the deal\'s own project', async () => {

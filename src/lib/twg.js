@@ -54,6 +54,23 @@ export const USER_TEAMS_QUERY = `
   }
 `;
 
+// Members of one team. `teamAri` is the team's id as returned by USER_TEAMS_QUERY.
+// The node is a union, so the user fields sit behind `... on AtlassianUser`
+// (shape checked live on the dev site: AtlassianUser has accountId and name).
+export const TEAM_MEMBERS_QUERY = `
+  query dealhandoff_teamMembers($teamAri: ID!) {
+    atlassianTeamMembers(teamAri: $teamAri, first: 25) {
+      edges {
+        node {
+          __typename
+          ... on AtlassianUser { accountId name }
+        }
+      }
+      pageInfo { hasNextPage }
+    }
+  }
+`;
+
 // Work related to one Jira work item (linked, blocking, blocked by, and also
 // parent/child). We deliberately pass NO `kinds` filter: a multi-value filter
 // (`kinds: [BLOCKS, BLOCKED_BY, LINKED]`) failed on one site with
@@ -157,6 +174,12 @@ export function toTeams(nodes) {
   return nodes
     .filter((n) => n.__typename === 'AtlassianTeam')
     .map((n) => ({ id: n.id, name: n.displayName || 'Unnamed team' }));
+}
+
+export function toMembers(nodes) {
+  return nodes
+    .filter((n) => n.__typename === 'AtlassianUser' && n.accountId)
+    .map((n) => ({ accountId: n.accountId, name: n.name || 'Unknown user' }));
 }
 
 // The current user's teams and assigned work, straight from Teamwork Graph.
