@@ -1,16 +1,20 @@
 #!/usr/bin/env python
 """
-Builds the DealHandoff Radar demo video (v5) from real screen captures.
+Builds the DealHandoff Radar demo video (v6) from real screen captures.
 
 What it does, step by step:
   1. For every slide in SLIDES it asks Microsoft's neural text-to-speech
-     (the `edge-tts` package) to read the narration, and saves it as an mp3.
-  2. It draws one 1920x1080 picture per slide with Pillow: the captured
-     screen (or a plain text card), a caption, and a chapter bar at the bottom.
-  3. It turns each picture + narration into a short clip with ffmpeg (with a slow
-     zoom), joins the clips, and writes tools/video/out/DealHandoff_Radar_demo_v5.mp4.
+     (the `edge-tts` package) to read the narration. It saves an mp3 and the
+     start time of every spoken word (used to write accurate subtitles).
+  2. It draws one 1920x1080 picture per slide with Pillow, in the brand look
+     (teal > blue > violet gradient, white outlined titles, yellow accent, product pills).
+     Real screens are pasted in as captured; text cards are plain text.
+  3. It turns each picture + narration into a clip with ffmpeg (slow zoom), joins the
+     clips and writes tools/video/out/DealHandoff_Radar_demo_v6.mp4.
+  4. It writes docs/demo.srt from the word timings, so YouTube can show the captions
+     itself. There is NO burned-in caption bar, so the two never overlap.
 
-Needs: Python 3, `pip install edge-tts pillow`, and ffmpeg/ffprobe on PATH.
+Needs: Python 3, `pip install edge-tts pillow numpy`, and ffmpeg/ffprobe on PATH.
 Run from the repository root:  python tools/video/build_video.py
 
 Rules this script follows (see docs/VIDEO_SCRIPT.md):
@@ -18,56 +22,67 @@ Rules this script follows (see docs/VIDEO_SCRIPT.md):
   * Screens are real captures from live Jira sites (files in tools/video/shots).
   * Text cards are plain text; they never imitate app screens.
   * The narration is an AI voice and the video says so.
+  * Nothing of ours is drawn in the bottom 170 px, where YouTube shows its captions.
 """
 import asyncio
+import json
 import os
+import re
 import subprocess
 import sys
 
+import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 SHOTS = os.path.join(HERE, 'shots')
-AUDIO = os.path.join(HERE, 'audio')
-CLIPS = os.path.join(HERE, 'clips')
+AUDIO = os.path.join(HERE, 'audio6')
+CLIPS = os.path.join(HERE, 'clips6')
 OUT = os.path.join(HERE, 'out')
+SRT = os.path.join(ROOT, 'docs', 'demo.srt')
 for d in (AUDIO, CLIPS, OUT):
     os.makedirs(d, exist_ok=True)
 
-VOICE = 'en-US-AndrewNeural'   # AI voice; disclosed on the first and last slide
+VOICE = 'en-US-AndrewNeural'   # AI voice; disclosed on the title and last slides
 W, H = 1920, 1080
 FPS = 25
+LEAD = 0.3    # seconds of silence before the voice starts on each slide
+TAIL = 0.5    # seconds of silence after it
 
-# Colours
-NAVY = (11, 27, 51)
-PANEL = (255, 255, 255)
-BLUE = (76, 154, 255)
-GREEN = (54, 179, 126)
+# Brand palette (same as the YouTube thumbnail)
+TEAL = (0, 196, 204)
+BLUE = (52, 96, 255)
+VIOLET = (190, 60, 230)
+YELLOW = (255, 235, 59)
 WHITE = (255, 255, 255)
-GREY = (160, 174, 192)
-AMBER = (255, 171, 0)
+OUTLINE = (18, 20, 60)
+RED = (255, 40, 60)
+PILLS = {'Jira': (255, 112, 67), 'Rovo': (255, 64, 129), 'Teamwork Graph': (0, 200, 83), 'Forge': (52, 96, 255)}
 
 FONT_R = 'C:/Windows/Fonts/segoeui.ttf'
 FONT_B = 'C:/Windows/Fonts/segoeuib.ttf'
-FONT_L = 'C:/Windows/Fonts/segoeuil.ttf'
 
 CHAPTERS = ['Problem', 'Install', 'Control Center', 'Deal Intelligence', 'Rovo', 'Humans decide', 'Impact']
-
 DISCLOSURE = 'Narration is an AI-generated voice. Screens are real captures from live Jira sites.'
 
-# Each slide: chapter index, narration, and either an image or a text card.
-#   image   : file in shots/
-#   caption : one line under the screen
-#   callouts: short bullet lines shown beside a tall screen
-#   card    : (title, [lines]) for a text-only slide
+# Each slide has a chapter index (ch), the narration (say) and one of:
+#   hook  : a real screen with red highlight boxes and a big two-line hook
+#   title : the title card with product pills
+#   card  : (title, lines) text card; a line may be (pill, text)
+#   image : a real screen, optionally with callouts beside it
 SLIDES = [
-    dict(ch=0, card=('A deal rarely fails in one big moment.', ['It slips in the gap between teams.']), foot=DISCLOSURE,
+    dict(ch=0, hook=('3 deals went cold.', 'Nobody noticed.'), image='cc_stalled.png',
+         boxes=[(384, 172, 1344, 258), (384, 367, 1344, 707)],   # in capture pixels: the stat boxes and the three deals
+         say='Three deals went cold. Nobody noticed.'),
+    dict(ch=0, title=True, foot=DISCLOSURE,
+         say='DealHandoff Radar. A Jira app that makes the handoff gap visible.'),
+    dict(ch=0, card=('A deal rarely fails in one big moment.', ['It slips in the gap between teams.']),
          say='A real estate deal rarely fails in one big moment. It slips in the gap between teams. '
-             'Sales sends a handoff, legal never accepts it, the closing date passes, and nobody notices until the client calls. '
-             'DealHandoff Radar is a Jira app that makes that gap visible.'),
+             'Sales sends a handoff, legal never accepts it, the closing date passes, and nobody notices until the client calls.'),
     dict(ch=0, card=('Reads by default. Writes only after you confirm.', ['It never accepts or closes a deal or a handoff.', 'Humans decide.']),
          say='It reads by default. It writes only after you confirm. And it never accepts or closes a deal or a handoff. People make every decision.'),
-    dict(ch=1, image='prod_cc.png', caption='Installed on a Jira Cloud site: Apps > Real Estate Operations Hub',
+    dict(ch=1, image='prod_cc.png',
          say='Install the app on a Jira Cloud site and accept the permissions. Then open Apps, Real Estate Operations Hub. '
              'A deal is just a Jira issue labelled deal, and a handoff is an issue labelled handoff, so there is nothing to import. '
              'This is our Forge demo site, running the production version.'),
@@ -75,52 +90,80 @@ SLIDES = [
                                                           'About 18 fictional issues are created as ordinary Jira issues.']),
          say='On a site with no deals, the Control Center offers a Load sample deals button. You pick a project and confirm, and the app creates about eighteen fictional deals, '
              'handoffs and blockers as ordinary Jira issues. Running it again creates nothing new. We loaded this demo site with the same code, using our seed script.'),
-    dict(ch=2, image='cc_stalled.png', caption='Control Center: Stalled Deals, read live from Jira',
+    dict(ch=2, image='cc_stalled.png',
          say='This is the Control Center. Everything here is read live from Jira, as the signed-in user, and the green badge says so. '
              'The Stalled Deals tab lists open deals with no update for seven days, or whose closing date has passed. '
              'Each one shows why, who owns it, its handoff status, and a suggested next step.'),
-    dict(ch=2, image='cc_pending.png', caption='Control Center: Pending Handoffs, with blockers',
+    dict(ch=2, image='cc_pending.png',
          say='Pending Handoffs lists handoff issues still waiting to be accepted, with the deal they belong to, any blocker, such as these buyer documents, and what to do next.'),
-    dict(ch=2, image='cc_workload.png', caption='Control Center: Team Workload from Teamwork Graph (live)',
+    dict(ch=2, image='cc_workload.png',
          say='Team Workload uses Teamwork Graph. This box is labelled Teamwork Graph, live. It is the Jira work assigned to the signed-in user, '
              'fetched through the Teamwork Graph A P I with read-only permissions. If a call fails, the label turns to error and shows the message. We never fall back to made-up data.'),
-    dict(ch=3, image='panel_top.png', caption='Deal Intelligence panel on a deal issue',
+    dict(ch=3, image='panel_top.png',
          callouts=['Status: STALLED', 'Closing date passed 6 days ago', 'Blocker: SCRUM-77', 'Suggested next step shown'],
          say='Open any deal issue and the Deal Intelligence panel shows the same picture in context. This deal is stalled, its closing date passed six days ago, and it is blocked by another issue.'),
-    dict(ch=3, image='panel_twg.png', caption='Linked and blocking work, from Teamwork Graph (live)',
+    dict(ch=3, image='panel_twg.png',
          say='Further down, linked and blocking work comes from Teamwork Graph, again labelled live, and lists the blocking issue.'),
-    dict(ch=4, image='rovo1.png', caption='Rovo chat, production 4.3.0: "Which deals are stalled right now and why?"',
+    dict(ch=4, image='rovo1.png',
          say='Now the Real Estate Operations Agent, in Rovo chat on the production install. First question: which deals are stalled right now, and why? '
              'It answers from live Jira data, with the closing date reason, the owner and the handoff status for each deal, and a recommended next step.'),
-    dict(ch=4, image='rovo2.png', caption='Rovo chat: risk analysis with linked work from Teamwork Graph',
+    dict(ch=4, image='rovo2.png',
          say='Second: analyze the risk for one deal, and show its linked or blocking work from Teamwork Graph. The agent returns a high risk level, with the reasons: '
              'the closing date passed, an open blocker, and a handoff still waiting. It lists the linked work from Teamwork Graph. Then it offers to create a follow-up task, and waits for you. '
              'In this recording we did not confirm it, so no write was run.'),
-    dict(ch=4, image='rovo3.png', caption='Rovo chat: "Where are our handoff bottlenecks?"',
+    dict(ch=4, image='rovo3.png',
          say='Third: where are our handoff bottlenecks? The agent shows which owner and which stage hold the most stalled or pending handoffs, and flags a deal that has no owner.'),
     dict(ch=5, card=('Humans decide.', ['7 actions only read or analyze.', '2 actions write: one follow-up task, or one comment.',
-                                         'Rovo asks you to confirm first.', 'Never accepts, moves or closes a deal or handoff.']),
+                                        'Rovo asks you to confirm first.', 'Never accepts, moves or closes a deal or handoff.']),
          say='Humans decide. The agent has seven actions that only read or analyze, and two that write: create one follow-up task, or add one comment. '
              'Rovo asks you to confirm before either one runs, and the app never accepts, moves or closes a deal or a handoff. '
              'We tested the write actions live on an earlier version. In this recording, none were run.'),
-    dict(ch=5, card=('Atlassian products used, and why', ['Jira: the system of record. Deals and handoffs are plain issues.', 'Rovo: the conversation layer, with a custom agent.',
-                                                           'Teamwork Graph: assigned work and linked work, read-only, as the user.', 'Forge: hosts it all. Runs as the user, no external calls, no storage.']),
+    dict(ch=5, card=('Atlassian products used, and why',
+                     [('Jira', 'System of record. Deals are plain issues.'),
+                      ('Rovo', 'The conversation layer, with a custom agent.'),
+                      ('Teamwork Graph', 'Assigned and linked work. Read-only.'),
+                      ('Forge', 'Runs as the user. No external calls, no storage.')]),
          say='Four Atlassian products do the work. Jira is the system of record: deals and handoffs are plain issues. Rovo is the conversation layer, with a custom agent. '
              'Teamwork Graph supplies assigned work and linked work for the signed-in user, read-only. And Forge hosts it all, running as the user, with no external calls and no storage.'),
     dict(ch=6, card=('Make the handoff gap visible.', ['Missed handoffs show up early.', 'A follow-up takes one confirmation, not a hunt for context.']),
          say='The impact is simple. Missed handoffs become visible early, and a follow-up takes one confirmation instead of a hunt for context. '
              'We make no claim about time or money saved.'),
-    dict(ch=6, card=('DealHandoff Radar', ['See the gap. Let a human close it.', 'Built on Atlassian Forge, with Jira, Rovo and Teamwork Graph.']), foot=DISCLOSURE,
+    dict(ch=6, title=True, close=True, foot=DISCLOSURE,
          say='DealHandoff Radar. See the gap, then let a human close it.'),
 ]
 
+_font_cache = {}
+
 
 def font(path, size):
-    return ImageFont.truetype(path, size)
+    key = (path, size)
+    if key not in _font_cache:
+        _font_cache[key] = ImageFont.truetype(path, size)
+    return _font_cache[key]
+
+
+def gradient():
+    """Diagonal teal > blue > violet gradient, built once with numpy."""
+    ys, xs = np.mgrid[0:H, 0:W]
+    t = (xs / W * 0.75 + ys / H * 0.25)          # 0 at top-left, 1 at bottom-right
+    stops = [(0.0, TEAL), (0.5, BLUE), (1.0, VIOLET)]
+    out = np.zeros((H, W, 3), dtype=np.float32)
+    for (t0, c0), (t1, c1) in zip(stops, stops[1:]):
+        m = (t >= t0) & (t <= t1)
+        f = ((t - t0) / (t1 - t0))[m][:, None]
+        out[m] = np.array(c0) * (1 - f) + np.array(c1) * f
+    return Image.fromarray(out.astype(np.uint8), 'RGB')
+
+
+BASE = gradient()
+
+
+def outlined(draw, xy, text, fnt, fill=WHITE, stroke=7):
+    """White text with a dark outline so it reads on every part of the gradient."""
+    draw.text(xy, text, font=fnt, fill=fill, stroke_width=stroke, stroke_fill=OUTLINE)
 
 
 def wrap(draw, text, fnt, max_w):
-    """Splits text into lines that fit inside max_w pixels."""
     words, lines, cur = text.split(), [], ''
     for w in words:
         trial = (cur + ' ' + w).strip()
@@ -134,76 +177,138 @@ def wrap(draw, text, fnt, max_w):
     return lines
 
 
+def centered(draw, y, text, fnt, fill=WHITE, stroke=7):
+    tw = draw.textlength(text, font=fnt)
+    outlined(draw, ((W - tw) / 2, y), text, fnt, fill, stroke)
+
+
+def pill(draw, x, y, label, colour, size=40, min_w=0):
+    """Rounded colour pill with white bold text. Returns its width."""
+    f = font(FONT_B, size)
+    tw = draw.textlength(label, font=f)
+    pw = max(int(tw) + 56, min_w)
+    ph = size + 28
+    draw.rounded_rectangle([x, y, x + pw, y + ph], radius=ph // 2, fill=colour, outline=WHITE, width=4)
+    draw.text((x + (pw - tw) / 2, y + 10), label, font=f, fill=WHITE)
+    return pw
+
+
 def chapter_bar(draw, active):
-    """Draws the chapter bar along the bottom edge with the current chapter lit."""
-    y0, h = H - 64, 64
-    draw.rectangle([0, y0, W, H], fill=(6, 16, 32))
+    """Chapter bar along the TOP edge (the bottom is left free for YouTube's captions)."""
     seg = W / len(CHAPTERS)
-    f = font(FONT_R, 24)
-    fb = font(FONT_B, 24)
+    draw.rectangle([0, 0, W, 62], fill=(12, 20, 60))
     for i, name in enumerate(CHAPTERS):
         x = i * seg
         on = i == active
-        draw.rectangle([x + 6, y0, x + seg - 6, y0 + 6], fill=BLUE if on else (40, 56, 84))
-        fnt = fb if on else f
+        if on:
+            draw.rectangle([x + 4, 0, x + seg - 4, 62], fill=YELLOW)
+        fnt = font(FONT_B if on else FONT_R, 27)
         tw = draw.textlength(name, font=fnt)
-        draw.text((x + (seg - tw) / 2, y0 + 20), name, font=fnt, fill=WHITE if on else GREY)
+        draw.text((x + (seg - tw) / 2, 14), name, font=fnt, fill=OUTLINE if on else (205, 214, 240))
+
+
+def disclosure(draw, text):
+    """Small dark pill under the chapter bar with the AI-voice note."""
+    f = font(FONT_R, 30)
+    tw = draw.textlength(text, font=f)
+    x = (W - tw) / 2
+    draw.rounded_rectangle([x - 26, 80, x + tw + 26, 132], radius=26, fill=(12, 20, 60))
+    draw.text((x, 87), text, font=f, fill=YELLOW)
+
+
+def paste_screen(img, shot, box_w, box_h, top, left=None):
+    """Scales a capture to fit the box and pastes it with a white frame. Returns (x, y, scale)."""
+    scale = min(box_w / shot.width, box_h / shot.height)
+    nw, nh = int(shot.width * scale), int(shot.height * scale)
+    shot = shot.resize((nw, nh), Image.LANCZOS)
+    x = left if left is not None else (W - nw) // 2
+    y = top + (box_h - nh) // 2
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([x - 10, y - 10, x + nw + 10, y + nh + 10], radius=14, fill=WHITE, outline=OUTLINE, width=3)
+    img.paste(shot, (x, y))
+    return x, y, scale
 
 
 def render_slide(i, s):
-    """Draws slide number i to a PNG and returns its path."""
-    img = Image.new('RGB', (W, H), NAVY)
+    img = BASE.copy()
     d = ImageDraw.Draw(img)
-    # Header: product name on the left, current chapter on the right.
-    d.text((60, 36), 'DealHandoff Radar', font=font(FONT_B, 34), fill=WHITE)
-    d.text((W - 60 - d.textlength(CHAPTERS[s['ch']], font=font(FONT_R, 30)), 40), CHAPTERS[s['ch']], font=font(FONT_R, 30), fill=BLUE)
 
-    if 'card' in s:
+    if 'hook' in s:
+        # Big two-line hook on top, real Control Center below with red highlight boxes.
+        centered(d, 92, s['hook'][0], font(FONT_B, 112))
+        centered(d, 222, s['hook'][1], font(FONT_B, 112), fill=YELLOW)
+        shot = Image.open(os.path.join(SHOTS, s['image'])).convert('RGB')
+        x, y, sc = paste_screen(img, shot, 1450, 600, 408)
+        for (x0, y0, x1, y1) in s['boxes']:
+            d.rounded_rectangle([x + x0 * sc - 6, y + y0 * sc - 6, x + x1 * sc + 6, y + y1 * sc + 6], radius=10, outline=RED, width=8)
+    elif s.get('title'):
+        centered(d, 250, 'DealHandoff Radar', font(FONT_B, 170), stroke=10)
+        centered(d, 470, 'See the gap. Let a human close it.' if s.get('close') else 'Make the handoff gap visible.', font(FONT_B, 66), fill=YELLOW, stroke=6)
+        names = ['Jira', 'Rovo', 'Teamwork Graph']
+        widths = [d.textlength(n, font=font(FONT_B, 44)) + 56 for n in names]
+        total = sum(widths) + 40 * (len(names) - 1)
+        px = (W - total) / 2
+        for n, w in zip(names, widths):
+            pill(d, px, 620, n, PILLS[n], size=44)
+            px += w + 40
+        centered(d, 760, 'Built on Atlassian Forge', font(FONT_R, 44), stroke=5)
+    elif 'card' in s:
         title, lines = s['card']
-        ft = font(FONT_B, 76)
-        y = 250
-        for ln in wrap(d, title, ft, W - 240):
-            tw = d.textlength(ln, font=ft)
-            d.text(((W - tw) / 2, y), ln, font=ft, fill=WHITE)
-            y += 96
-        y += 40
-        fl = font(FONT_R, 44)
+        ft = font(FONT_B, 84)
+        fl = font(FONT_B, 46)
+        title_lines = wrap(d, title, ft, W - 260)
+        rows = []
         for ln in lines:
-            for sub in wrap(d, ln, fl, W - 360):
-                tw = d.textlength(sub, font=fl)
-                d.text(((W - tw) / 2, y), sub, font=fl, fill=(205, 214, 228))
-                y += 62
-            y += 14
+            tag, text = ln if isinstance(ln, tuple) else (None, ln)
+            sub = wrap(d, text, fl, 1080 if tag else 1500)
+            rows.append((tag, sub, 30 + 58 * len(sub)))
+        # Centre the whole block between the chapter bar and the caption-free bottom margin.
+        block_h = 104 * len(title_lines) + 70 + sum(r[2] + 22 for r in rows)
+        y = 62 + max(20, (H - 62 - 170 - block_h) // 2)
+        for ln in title_lines:
+            centered(d, y, ln, ft)
+            y += 104
+        d.rounded_rectangle([W / 2 - 150, y + 6, W / 2 + 150, y + 18], radius=6, fill=YELLOW)
+        y += 64
+        overlay = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+        od = ImageDraw.Draw(overlay)
+        layout, ry = [], y
+        for tag, sub, rh in rows:
+            layout.append((tag, sub, ry, rh))
+            od.rounded_rectangle([160, ry, W - 160, ry + rh], radius=26, fill=(10, 18, 56, 175))
+            ry += rh + 22
+        img = Image.alpha_composite(img.convert('RGBA'), overlay).convert('RGB')
+        d = ImageDraw.Draw(img)
+        for tag, sub, ry, rh in layout:
+            tx = 200
+            if tag:
+                pill(d, 190, ry + (rh - 78) // 2, tag, PILLS[tag], size=40, min_w=400)
+                tx = 630
+            for k, t in enumerate(sub):
+                if tag:
+                    d.text((tx, ry + 15 + 58 * k), t, font=fl, fill=WHITE)
+                else:
+                    tw = d.textlength(t, font=fl)
+                    d.text(((W - tw) / 2, ry + 15 + 58 * k), t, font=fl, fill=WHITE)
     else:
         shot = Image.open(os.path.join(SHOTS, s['image'])).convert('RGB')
         callouts = s.get('callouts')
-        box_w = 1120 if callouts else 1800
-        box_h = 790
-        scale = min(box_w / shot.width, box_h / shot.height)
-        nw, nh = int(shot.width * scale), int(shot.height * scale)
-        shot = shot.resize((nw, nh), Image.LANCZOS)
-        x = 60 if callouts else (W - nw) // 2
-        y = 110 + (box_h - nh) // 2
-        d.rectangle([x - 6, y - 6, x + nw + 6, y + nh + 6], fill=PANEL)
-        img.paste(shot, (x, y))
         if callouts:
-            fx = font(FONT_B, 46)
-            cy = 260
+            paste_screen(img, shot, 1100, 820, 100, left=70)
+            fx = font(FONT_B, 52)
+            cy = 250
             for c in callouts:
-                d.rectangle([1250, cy + 6, 1262, cy + 52], fill=GREEN)
-                for sub in wrap(d, c, fx, 560):
-                    d.text((1285, cy), sub, font=fx, fill=WHITE)
-                    cy += 58
-                cy += 40
-        cap = s['caption']
-        fc = font(FONT_R, 36)
-        tw = d.textlength(cap, font=fc)
-        d.text(((W - tw) / 2, H - 64 - 70), cap, font=fc, fill=WHITE)
+                d.rounded_rectangle([1240, cy - 10, 1860, cy + 70], radius=22, fill=(10, 18, 56))
+                d.rounded_rectangle([1240, cy - 10, 1262, cy + 70], radius=10, fill=YELLOW)
+                lines = wrap(d, c, font(FONT_B, 40), 560)
+                d.text((1285, cy + 8), lines[0], font=font(FONT_B, 40), fill=WHITE)
+                cy += 120
+        else:
+            paste_screen(img, shot, 1700, 820, 100)
 
+    d = ImageDraw.Draw(img)
     if s.get('foot'):
-        ff = font(FONT_R, 30)
-        tw = d.textlength(s['foot'], font=ff)
-        d.text(((W - tw) / 2, H - 64 - 70), s['foot'], font=ff, fill=AMBER)
+        disclosure(d, s['foot'])
     chapter_bar(d, s['ch'])
     path = os.path.join(CLIPS, f'slide_{i:02d}.png')
     img.save(path)
@@ -211,13 +316,23 @@ def render_slide(i, s):
 
 
 async def narrate_all():
-    """Generates one mp3 per slide (skips files that already exist)."""
+    """One mp3 + word timings (json) per slide; skips slides already done."""
     import edge_tts
     for i, s in enumerate(SLIDES):
-        out = os.path.join(AUDIO, f'slide_{i:02d}.mp3')
-        if os.path.exists(out):
+        mp3 = os.path.join(AUDIO, f'slide_{i:02d}.mp3')
+        js = os.path.join(AUDIO, f'slide_{i:02d}.json')
+        if os.path.exists(mp3) and os.path.exists(js):
             continue
-        await edge_tts.Communicate(s['say'], VOICE, rate='-4%').save(out)
+        words = []
+        comm = edge_tts.Communicate(s['say'], VOICE, rate='-4%', boundary='WordBoundary')
+        with open(mp3, 'wb') as f:
+            async for chunk in comm.stream():
+                if chunk['type'] == 'audio':
+                    f.write(chunk['data'])
+                elif chunk['type'] == 'WordBoundary':
+                    words.append((chunk['text'], chunk['offset'] / 1e7, (chunk['offset'] + chunk['duration']) / 1e7))
+        with open(js, 'w', encoding='utf-8') as f:
+            json.dump(words, f)
 
 
 def probe_seconds(path):
@@ -232,33 +347,111 @@ def run(cmd):
         sys.exit(1)
 
 
+def srt_time(t):
+    ms = int(round(t * 1000))
+    return f'{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}'
+
+
+def wrap_cue(text, width=42):
+    """Splits cue text into lines of at most `width` characters."""
+    lines, line = [], ''
+    for w in text.split():
+        if line and len(line) + 1 + len(w) > width:
+            lines.append(line)
+            line = w
+        else:
+            line = (line + ' ' + w).strip()
+    lines.append(line)
+    return lines
+
+
+def with_punctuation(words, say):
+    """The voice service returns words without punctuation; put it back from the narration text."""
+    tokens = say.split()
+    split = []                                   # the service sometimes returns "Real Estate" as ONE word
+    for text, a, b in words:
+        parts = text.split()
+        step = (b - a) / max(len(parts), 1)
+        split += [(p, a + k * step, a + (k + 1) * step) for k, p in enumerate(parts)]
+    words = split
+    if len(tokens) != len(words):
+        print('warning: word count differs from narration; subtitles for this slide keep no punctuation')
+        return words
+    return [(tok, w[1], w[2]) for tok, w in zip(tokens, words)]
+
+
+def cues_for_slide(words, start, say):
+    """Groups spoken words into subtitle cues: at most 2 lines of 42 characters each."""
+    words = with_punctuation(words, say)
+    cues, cur = [], []
+    def flush():
+        if cur:
+            text = ' '.join(w[0] for w in cur).replace('A P I', 'API')
+            cues.append([start + cur[0][1], start + cur[-1][2], '\n'.join(wrap_cue(text))])
+            cur.clear()
+    for w in words:
+        # Never let a cue grow past two lines: close it first if this word would not fit.
+        if cur and len(wrap_cue(' '.join(x[0] for x in cur + [w]))) > 2:
+            flush()
+        cur.append(w)
+        text = ' '.join(x[0] for x in cur)
+        if (w[0].endswith(('.', '?', '!')) and len(text) > 20) or (w[0].endswith((',', ':')) and len(text) > 45):
+            flush()
+    flush()
+    return cues
+
+
+def write_srt(starts):
+    """Subtitles from the word timings (the voice starts LEAD seconds into each clip)."""
+    cues = []
+    for i, st in enumerate(starts):
+        words = json.load(open(os.path.join(AUDIO, f'slide_{i:02d}.json'), encoding='utf-8'))
+        cues += cues_for_slide(words, st + LEAD, SLIDES[i]['say'])
+    for a, b in zip(cues, cues[1:]):       # never let two cues overlap
+        a[1] = min(a[1] + 0.15, b[0] - 0.02)
+    with open(SRT, 'w', encoding='utf-8', newline='\n') as f:
+        for n, (a, b, text) in enumerate(cues, 1):
+            f.write(f'{n}\n{srt_time(a)} --> {srt_time(b)}\n{text}\n\n')
+    print('wrote', SRT, len(cues), 'cues')
+
+
 def main():
     asyncio.run(narrate_all())
-    clips = []
-    total = 0.0
+    if '--srt-only' in sys.argv:             # rewrite the subtitles from the clips already rendered
+        starts, t = [], 0.0
+        for i in range(len(SLIDES)):
+            starts.append(t)
+            t += probe_seconds(os.path.join(CLIPS, f'clip_{i:02d}.mp4'))
+        write_srt(starts)
+        return
+    clips, starts = [], []
+    t = 0.0
     for i, s in enumerate(SLIDES):
         png = render_slide(i, s)
         mp3 = os.path.join(AUDIO, f'slide_{i:02d}.mp3')
-        # A short lead-in and tail of silence around each narration keeps the pace calm.
-        dur = probe_seconds(mp3) + 0.9
+        dur = probe_seconds(mp3) + LEAD + TAIL
         frames = int(dur * FPS)
         clip = os.path.join(CLIPS, f'clip_{i:02d}.mp4')
-        # Slow zoom from 1.00 to 1.04. The still is upscaled 2x first so the zoom stays smooth.
-        vf = (f"scale={W*2}:{H*2},zoompan=z='1+0.04*on/{frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s={W}x{H}:fps={FPS},format=yuv420p")
+        # Slow zoom 1.00 -> 1.04. The still is upscaled 2x first so the zoom stays smooth.
+        vf = (f"scale={W*2}:{H*2},zoompan=z='1+0.04*on/{frames}':x='iw/2-(iw/zoom/2)':y='0':d={frames}:s={W}x{H}:fps={FPS},format=yuv420p")
         run(['ffmpeg', '-v', 'error', '-y', '-loop', '1', '-i', png, '-i', mp3,
-             '-filter_complex', f"[0:v]{vf}[v];[1:a]adelay=400|400,apad=pad_dur=1[a]",
+             '-filter_complex', f"[0:v]{vf}[v];[1:a]adelay={int(LEAD*1000)}|{int(LEAD*1000)},apad=pad_dur=1[a]",
              '-map', '[v]', '-map', '[a]', '-t', f'{dur:.2f}', '-r', str(FPS),
              '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-c:a', 'aac', '-b:a', '160k', '-ar', '44100', clip])
+        real = probe_seconds(clip)          # use the real clip length so subtitles do not drift
         clips.append(clip)
-        total += dur
-        print(f'slide {i:02d}  {dur:5.1f}s  (total {total:5.1f}s)')
+        starts.append(t)
+        t += real
+        print(f'slide {i:02d}  {real:5.1f}s  (total {t:5.1f}s)')
     lst = os.path.join(CLIPS, 'list.txt')
     with open(lst, 'w', encoding='utf-8') as f:
         for c in clips:
             f.write("file '" + c.replace('\\', '/') + "'\n")
-    final = os.path.join(OUT, 'DealHandoff_Radar_demo_v5.mp4')
+    final = os.path.join(OUT, 'DealHandoff_Radar_demo_v6.mp4')
     run(['ffmpeg', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', lst, '-c', 'copy', '-movflags', '+faststart', final])
     print('wrote', final, f'{probe_seconds(final):.1f}s')
+
+    write_srt(starts)
 
 
 if __name__ == '__main__':
