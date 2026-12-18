@@ -1,6 +1,6 @@
 # Devpost text: DealHandoff Radar
 
-Demo video: https://youtu.be/HzvtavNgt1I (4:35, with captions provided: docs/demo.srt). It shows the live Control Center and its four tabs (Team Bottleneck first), the Deal Intelligence panel, the install and Load sample deals step, and the Rovo agent answering three questions, then humans decide, the Atlassian products used, and the impact. No write action is run in it.
+Demo video: https://youtu.be/4P7cZSgqyAc (4:42, with captions provided: docs/demo.srt). It shows the live Control Center and its four tabs (Team Bottleneck first), a Teamwork Graph chapter, the Deal Intelligence panel, the install and Load sample deals step, and the Rovo agent answering three questions, then humans decide, the Atlassian products used, and the impact. No write action is run in it.
 
 Category: Apps for Specialized Industries. Bonus: Best Teamwork Graph.
 Version: production 4.5.0, development 5.14.0. 94 unit tests.

@@ -1,6 +1,6 @@
 # Judge guide (one path)
 
-Demo video: https://youtu.be/HzvtavNgt1I (4:35, with captions provided: docs/demo.srt). It shows the live Control Center and its four tabs (Team Bottleneck first), the Deal Intelligence panel, the install and Load sample deals step, and the Rovo agent answering three questions, then humans decide, the Atlassian products used, and the impact. No write action is run in it.
+Demo video: https://youtu.be/4P7cZSgqyAc (4:42, with captions provided: docs/demo.srt). It shows the live Control Center and its four tabs (Team Bottleneck first), a Teamwork Graph chapter, the Deal Intelligence panel, the install and Load sample deals step, and the Rovo agent answering three questions, then humans decide, the Atlassian products used, and the impact. No write action is run in it.
 
 Deals and handoffs are read live from Jira as you (labelled **Jira (live)**). The sample deals the app can create are fictional and say so in their description. Items labelled **Teamwork Graph (live)** are real data for whoever is signed in.
 

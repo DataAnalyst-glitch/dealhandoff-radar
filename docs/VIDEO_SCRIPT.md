@@ -1,6 +1,6 @@
-# Video script (v8, 4:41)
+# Video script (v8, 4:42)
 
-Public video (v7, 4:35, before the Teamwork Graph chapter): https://youtu.be/HzvtavNgt1I. v8 (4:41) adds a dedicated Teamwork Graph chapter; it is built but not uploaded yet. Captions: `docs/demo.srt` now matches v8.
+Public video (v8, 4:42): https://youtu.be/4P7cZSgqyAc. Captions: `docs/demo.srt` (matches v8). Earlier versions are unlisted on YouTube.
 
 Built by `tools/video/build_video.py` from the slide list in that file (the narration below is copied from it). Output: `DealHandoff_Radar_demo_v8.mp4`. Subtitles: `docs/demo.srt`.
 
@@ -30,7 +30,7 @@ Built by `tools/video/build_video.py` from the slide list in that file (the narr
 3:48 Humans decide
 4:24 Impact
 ```
-Total 4:41 (281.8 s). The Teamwork Graph chapter is 33.3 s.
+Total 4:42 (281.8 s). The Teamwork Graph chapter is 33.3 s.
 
 ## Shot list and narration
 **0:00  Problem.** Hook: real Control Center capture with red boxes
