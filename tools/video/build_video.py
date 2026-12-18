@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 """
-Builds the DealHandoff Radar demo video (v7) from real screen captures.
+Builds the DealHandoff Radar demo video (v8) from real screen captures.
 
 What it does, step by step:
   1. For every slide in SLIDES it asks Microsoft's neural text-to-speech
@@ -10,7 +10,7 @@ What it does, step by step:
      (teal > blue > violet gradient, white outlined titles, yellow accent, product pills).
      Real screens are pasted in as captured; text cards are plain text.
   3. It turns each picture + narration into a clip with ffmpeg (slow zoom), joins the
-     clips and writes tools/video/out/DealHandoff_Radar_demo_v7.mp4.
+     clips and writes tools/video/out/DealHandoff_Radar_demo_v8.mp4.
   4. It writes docs/demo.srt from the word timings, so YouTube can show the captions
      itself. There is NO burned-in caption bar, so the two never overlap.
 
@@ -37,8 +37,8 @@ from PIL import Image, ImageDraw, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 SHOTS = os.path.join(HERE, 'shots')
-AUDIO = os.path.join(HERE, 'audio7')
-CLIPS = os.path.join(HERE, 'clips7')
+AUDIO = os.path.join(HERE, 'audio8')
+CLIPS = os.path.join(HERE, 'clips8')
 OUT = os.path.join(HERE, 'out')
 SRT = os.path.join(ROOT, 'docs', 'demo.srt')
 for d in (AUDIO, CLIPS, OUT):
@@ -63,7 +63,7 @@ PILLS = {'Jira': (255, 112, 67), 'Rovo': (255, 64, 129), 'Teamwork Graph': (0, 2
 FONT_R = 'C:/Windows/Fonts/segoeui.ttf'
 FONT_B = 'C:/Windows/Fonts/segoeuib.ttf'
 
-CHAPTERS = ['Problem', 'Install', 'Control Center', 'Deal Intelligence', 'Rovo', 'Humans decide', 'Impact']
+CHAPTERS = ['Problem', 'Install', 'Control Center', 'Teamwork Graph', 'Deal Intelligence', 'Rovo', 'Humans decide', 'Impact']
 DISCLOSURE = 'Narration is an AI-generated voice. Screens are real captures from live Jira sites.'
 
 # Each slide has a chapter index (ch), the narration (say) and one of:
@@ -78,18 +78,14 @@ SLIDES = [
     dict(ch=0, title=True, foot=DISCLOSURE,
          say='DealHandoff Radar. A Jira app that makes the handoff gap visible.'),
     dict(ch=0, card=('A deal rarely fails in one big moment.', ['It slips in the gap between teams.']),
-         say='A real estate deal rarely fails in one big moment. It slips in the gap between teams. '
-             'Sales sends a handoff, legal never accepts it, the closing date passes, and nobody notices until the client calls.'),
+         say='A real estate deal rarely fails in one big moment. It slips in the gap between teams: a handoff nobody accepts, a closing date that passes, and nobody notices until the client calls.'),
     dict(ch=0, card=('Reads by default. Writes only after you confirm.', ['It never accepts or closes a deal or a handoff.', 'Humans decide.']),
-         say='It reads by default. It writes only after you confirm. And it never accepts or closes a deal or a handoff. People make every decision.'),
+         say='It reads by default, writes only after you confirm, and never accepts or closes a deal or a handoff. People decide.'),
     dict(ch=1, image='prod_cc.png',
-         say='Install the app on a Jira Cloud site and accept the permissions. Then open Apps, Real Estate Operations Hub. '
-             'A deal is just a Jira issue labelled deal, and a handoff is an issue labelled handoff, so there is nothing to import. '
-             'This is our Forge demo site, running the production version.'),
+         say='Install the app on a Jira Cloud site. A deal is just a Jira issue labelled deal, and a handoff is one labelled handoff, so there is nothing to import. This is our demo site.'),
     dict(ch=1, card=('No deals yet? Load sample deals.', ['1.  Open the Control Center on an empty site', '2.  Click Load sample deals', '3.  Pick a project and confirm',
                                                           'About 18 fictional issues are created as ordinary Jira issues.']),
-         say='On a site with no deals, the Control Center offers a Load sample deals button. You pick a project and confirm, and the app creates about eighteen fictional deals, '
-             'handoffs and blockers as ordinary Jira issues. Running it again creates nothing new. We loaded this demo site with the same code, using our seed script.'),
+         say='On an empty site, Load sample deals creates about eighteen fictional issues in a project you pick, after you confirm. Running it again creates nothing new. We seeded this demo site with the same code.'),
     dict(ch=2, image='cc_teams.png',
          say='This is the Control Center, and its headline tab is Team Bottleneck. These deals are fictional samples. Deals and handoffs are read live from Jira, '
              'and Teamwork Graph supplies the teams and their members. The app groups stalled deals and pending handoffs by team. '
@@ -99,37 +95,42 @@ SLIDES = [
              'And a read-only line shows who has capacity: a teammate in the same team with the fewest open items. It is a suggestion only. Nothing is reassigned. A person decides.'),
     dict(ch=2, image='cc_pending_teams.png',
          say='Pending Handoffs lists handoff issues still waiting to be accepted, with the deal they belong to, any blocker, and what to do next.'),
-    dict(ch=3, image='panel_top.png',
+    dict(ch=3, image='cc_teams.png', crop=(0, 0, 998, 300), boxes=[(14, 50, 548, 82)],
+         say='Teamwork Graph supplies the teams and their members. The tab says so: Teamwork Graph, live.'),
+    dict(ch=3, flow=True,
+         say='Jira gives the deals. Then four read-only Teamwork Graph calls: a user\'s teams, a team\'s members, linked or blocking work, and open items per person. '
+             'They run as the signed-in user, with read-only graph scopes, no external calls and no storage.'),
+    dict(ch=3, outputs=True,
+         say='The output: team grouping, why-stalled chips, and a read-only suggestion of who has capacity. Rovo uses the same data.'),
+    dict(ch=4, image='panel_top.png',
          callouts=['Status: STALLED', 'Closing date passed 6 days ago', 'Blocker: SCRUM-77', 'Suggested next step shown'],
          say='Open any deal issue and the Deal Intelligence panel shows the same picture in context. This deal is stalled, its closing date passed six days ago, and it is blocked by another issue.'),
-    dict(ch=3, image='panel_twg.png',
+    dict(ch=4, image='panel_twg.png',
          say='Further down, linked and blocking work comes from Teamwork Graph, again labelled live, and lists the blocking issue.'),
-    dict(ch=4, image='rovo1.png',
+    dict(ch=5, image='rovo1.png',
          say='Now the Real Estate Operations Agent, in Rovo chat on the production install. First question: which deals are stalled right now, and why? '
              'It answers from live Jira data, with the closing date reason, the owner and the handoff status for each deal, and a recommended next step.'),
-    dict(ch=4, image='rovo2.png',
+    dict(ch=5, image='rovo2.png',
          say='Second: analyze the risk for one deal, and show its linked or blocking work from Teamwork Graph. The agent returns a high risk level, with the reasons: '
              'the closing date passed, an open blocker, and a handoff still waiting. It lists the linked work from Teamwork Graph. Then it offers to create a follow-up task, and waits for you. '
              'In this recording we did not confirm it, so no write was run.'),
-    dict(ch=4, image='rovo_tie.png',
+    dict(ch=5, image='rovo_tie.png',
+         caption='Teamwork Graph (live) + Jira (live): analyze-handoff-bottlenecks, asked on production 4.5.0',
          say='Third: where are the handoff bottlenecks by team? The answer comes from Jira and Teamwork Graph, both labelled live. In this demo site one owner belongs to ten teams, '
              'so the agent says plainly that there is no single bottleneck team, a tie, and then names the blockers on the two shared stalled deals.'),
-    dict(ch=5, card=('Humans decide.', ['7 actions only read or analyze.', '2 actions write: one follow-up task, or one comment.',
+    dict(ch=6, card=('Humans decide.', ['7 actions only read or analyze.', '2 actions write: one follow-up task, or one comment.',
                                         'Rovo asks you to confirm first.', 'Never accepts, moves or closes a deal or handoff.']),
-         say='Humans decide. The agent has seven actions that only read or analyze, and two that write: create one follow-up task, or add one comment. '
-             'Rovo asks you to confirm before either one runs, and the app never accepts, moves or closes a deal or a handoff. '
-             'We tested the write actions live on an earlier version. In this recording, none were run.'),
-    dict(ch=5, card=('Atlassian products used, and why',
+         say='Humans decide. Seven actions only read or analyze. Two write, one follow-up task or one comment, and Rovo asks you to confirm first. The app never accepts, moves or closes a deal or a handoff. In this recording, no write was run.'),
+    dict(ch=6, card=('Atlassian products used, and why',
                      [('Jira', 'System of record. Deals are plain issues.'),
                       ('Rovo', 'The conversation layer, with a custom agent.'),
                       ('Teamwork Graph', 'Assigned work, linked work, teams and members. Read-only.'),
                       ('Forge', 'Runs as the user. No external calls, no storage.')]),
-         say='Four Atlassian products do the work. Jira is the system of record: deals and handoffs are plain issues. Rovo is the conversation layer, with a custom agent. '
-             'Teamwork Graph supplies assigned work, linked work, and teams and team members, for the signed-in user, read-only. And Forge hosts it all, running as the user, with no external calls and no storage.'),
-    dict(ch=6, card=('Make the handoff gap visible.', ['Missed handoffs show up early.', 'A follow-up takes one confirmation, not a hunt for context.']),
+         say='Four Atlassian products do the work. Jira is the system of record. Rovo is the conversation layer, with a custom agent. Teamwork Graph supplies assigned work, linked work, teams and members, read-only. And Forge runs it all as the user, with no external calls and no storage.'),
+    dict(ch=7, card=('Make the handoff gap visible.', ['Missed handoffs show up early.', 'A follow-up takes one confirmation, not a hunt for context.']),
          say='The impact is simple. Missed handoffs become visible early, and a follow-up takes one confirmation instead of a hunt for context. '
              'We make no claim about time or money saved.'),
-    dict(ch=6, title=True, close=True, foot=DISCLOSURE,
+    dict(ch=7, title=True, close=True, foot=DISCLOSURE,
          say='DealHandoff Radar. See the gap, then let a human close it.'),
 ]
 
@@ -203,7 +204,7 @@ def chapter_bar(draw, active):
         on = i == active
         if on:
             draw.rectangle([x + 4, 0, x + seg - 4, 62], fill=YELLOW)
-        fnt = font(FONT_B if on else FONT_R, 27)
+        fnt = font(FONT_B if on else FONT_R, 25)
         tw = draw.textlength(name, font=fnt)
         draw.text((x + (seg - tw) / 2, 14), name, font=fnt, fill=OUTLINE if on else (205, 214, 240))
 
@@ -228,6 +229,91 @@ def paste_screen(img, shot, box_w, box_h, top, left=None):
     d.rounded_rectangle([x - 10, y - 10, x + nw + 10, y + nh + 10], radius=14, fill=WHITE, outline=OUTLINE, width=3)
     img.paste(shot, (x, y))
     return x, y, scale
+
+
+CALLS = [
+    ('atlassianUserInTeams', "a user's teams"),
+    ('atlassianTeamMembers', 'the members of a team'),
+    ('jiraWorkItemHierarchy', 'blocked-by and linked work'),
+    ('atlassianUserAssignedJiraWorkItems', 'open items per person'),
+]
+
+
+def panel(img, box, radius=26, fill=(10, 18, 56, 190)):
+    """Dark translucent rounded panel; returns the new image (drawing on it needs a fresh ImageDraw)."""
+    overlay = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(overlay).rounded_rectangle(box, radius=radius, fill=fill)
+    return Image.alpha_composite(img.convert('RGBA'), overlay).convert('RGB')
+
+
+def arrow(d, x0, x1, y):
+    d.line([x0, y, x1 - 14, y], fill=YELLOW, width=12)
+    d.polygon([(x1, y), (x1 - 34, y - 26), (x1 - 34, y + 26)], fill=YELLOW)
+
+
+def render_flow(img):
+    """Jira -> Teamwork Graph (4 calls) -> Control Center + Rovo. Plain drawing, not an app screen."""
+    d = ImageDraw.Draw(img)
+    centered(d, 84, 'How we use Teamwork Graph', font(FONT_B, 84))
+    for box in [(50, 215, 395, 765), (455, 215, 1465, 765), (1525, 215, 1870, 480), (1525, 500, 1870, 765)]:
+        img = panel(img, box)
+    d = ImageDraw.Draw(img)
+    # Left: Jira
+    pill(d, 80, 245, 'Jira', PILLS['Jira'], size=42, min_w=285)
+    for k, t in enumerate(['Deals:', 'issues labelled', '"deal"', 'Handoffs:', 'issues labelled', '"handoff"']):
+        d.text((85, 370 + 58 * k), t, font=font(FONT_B if t.endswith(':') else FONT_R, 38), fill=YELLOW if t.endswith(':') else WHITE)
+    # Centre: Teamwork Graph with the four calls
+    pill(d, 485, 245, 'Teamwork Graph', PILLS['Teamwork Graph'], size=42, min_w=950)
+    for k, (name, purpose) in enumerate(CALLS):
+        y = 355 + 100 * k
+        d.text((495, y), name, font=font(FONT_B, 36), fill=YELLOW)
+        d.text((495, y + 44), purpose, font=font(FONT_R, 33), fill=WHITE)
+    # Right: the two consumers
+    d.text((1555, 238), 'Control Center', font=font(FONT_B, 38), fill=YELLOW)
+    for k, t in enumerate(['Team grouping', 'Why-stalled chips', 'Capacity suggestion']):
+        d.text((1555, 310 + 52 * k), t, font=font(FONT_R, 33), fill=WHITE)
+    d.text((1555, 523), 'Rovo agent', font=font(FONT_B, 38), fill=YELLOW)
+    for k, t in enumerate(['Team-aware', 'answers in chat']):
+        d.text((1555, 595 + 52 * k), t, font=font(FONT_R, 33), fill=WHITE)
+    arrow(d, 398, 452, 490)
+    arrow(d, 1468, 1522, 490)
+    # Guarantees (kept above y = 870 so the slow zoom never reaches the caption area)
+    tag = 'Runs as the signed-in user  \u00b7  read-only graph scopes  \u00b7  no external calls  \u00b7  no storage'
+    f = font(FONT_B, 36)
+    tw = d.textlength(tag, font=f)
+    d.rounded_rectangle([(W - tw) / 2 - 30, 790, (W + tw) / 2 + 30, 852], radius=30, fill=(12, 20, 60), outline=YELLOW, width=3)
+    d.text(((W - tw) / 2, 799), tag, font=f, fill=WHITE)
+    return img
+
+
+def render_outputs(img):
+    """Three outputs of the calls, each shown with the real crop from the live Control Center."""
+    shots = {
+        'cc_teams.png': Image.open(os.path.join(SHOTS, 'cc_teams.png')).convert('RGB'),
+        'cc_stalled_teams.png': Image.open(os.path.join(SHOTS, 'cc_stalled_teams.png')).convert('RGB'),
+    }
+    rows = [
+        ('Team grouping', 'atlassianUserInTeams + atlassianTeamMembers', shots['cc_teams.png'].crop((20, 196, 985, 336)), 1.3),
+        ('Why stalled', 'jiraWorkItemHierarchy', shots['cc_stalled_teams.png'].crop((30, 196, 520, 226)), 1.8),
+        ('Who has capacity: a read-only suggestion', 'atlassianUserAssignedJiraWorkItems', shots['cc_stalled_teams.png'].crop((30, 227, 780, 250)), 1.8),
+    ]
+    d = ImageDraw.Draw(img)
+    centered(d, 84, 'What the calls produce', font(FONT_B, 76))
+    y = 190
+    for title, call, crop, k in rows:
+        crop = crop.resize((int(crop.width * k), int(crop.height * k)), Image.LANCZOS)
+        h = 76 + crop.height + 24
+        img = panel(img, (100, y, 1820, y + h))
+        d = ImageDraw.Draw(img)
+        d.text((140, y + 10), title, font=font(FONT_B, 38), fill=WHITE)
+        cw = d.textlength(call, font=font(FONT_R, 30))
+        d.text((1780 - cw, y + 18), call, font=font(FONT_R, 30), fill=YELLOW)
+        cx = 140
+        d.rounded_rectangle([cx - 8, y + 76 - 4, cx + crop.width + 8, y + 76 + crop.height + 4], radius=10, fill=WHITE)
+        img.paste(crop, (cx, y + 76))
+        y += h + 12
+    return img
+
 
 
 def render_slide(i, s):
@@ -291,8 +377,14 @@ def render_slide(i, s):
                 else:
                     tw = d.textlength(t, font=fl)
                     d.text(((W - tw) / 2, ry + 15 + 58 * k), t, font=fl, fill=WHITE)
+    elif s.get('flow'):
+        img = render_flow(img)
+    elif s.get('outputs'):
+        img = render_outputs(img)
     else:
         shot = Image.open(os.path.join(SHOTS, s['image'])).convert('RGB')
+        if s.get('crop'):
+            shot = shot.crop(s['crop'])
         callouts = s.get('callouts')
         if callouts:
             paste_screen(img, shot, 1100, 760, 100, left=70)
@@ -304,8 +396,17 @@ def render_slide(i, s):
                 lines = wrap(d, c, font(FONT_B, 40), 560)
                 d.text((1285, cy + 8), lines[0], font=font(FONT_B, 40), fill=WHITE)
                 cy += 120
+        elif s.get('caption'):
+            # A caption pill under the chapter bar; the screen sits lower and a little smaller.
+            f = font(FONT_B, 31)
+            tw = d.textlength(s['caption'], font=f)
+            d.rounded_rectangle([(W - tw) / 2 - 28, 82, (W + tw) / 2 + 28, 138], radius=28, fill=(12, 20, 60))
+            d.text(((W - tw) / 2, 90), s['caption'], font=f, fill=YELLOW)
+            paste_screen(img, shot, 1700, 690, 160)
         else:
-            paste_screen(img, shot, 1700, 760, 100)   # bottom edge incl. frame <= 870 px; x1.04 zoom stays < 910
+            x, y, sc = paste_screen(img, shot, 1700, 760, 100)
+            for (x0, y0, x1, y1) in s.get('boxes', []):      # red highlight boxes, in capture pixels
+                d.rounded_rectangle([x + x0 * sc - 6, y + y0 * sc - 6, x + x1 * sc + 6, y + y1 * sc + 6], radius=10, outline=RED, width=8)   # bottom edge incl. frame <= 870 px; x1.04 zoom stays < 910
 
     d = ImageDraw.Draw(img)
     if s.get('foot'):
@@ -448,7 +549,7 @@ def main():
     with open(lst, 'w', encoding='utf-8') as f:
         for c in clips:
             f.write("file '" + c.replace('\\', '/') + "'\n")
-    final = os.path.join(OUT, 'DealHandoff_Radar_demo_v7.mp4')
+    final = os.path.join(OUT, 'DealHandoff_Radar_demo_v8.mp4')
     run(['ffmpeg', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', lst, '-c', 'copy', '-movflags', '+faststart', final])
     print('wrote', final, f'{probe_seconds(final):.1f}s')
 
