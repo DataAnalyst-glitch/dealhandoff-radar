@@ -3,20 +3,20 @@
 Demo video: https://youtu.be/_VbN7mEWnM4
 
 Category: Apps for Specialized Industries. Bonus: Best Teamwork Graph.
-Everything below describes what is implemented and verified live.
+Everything below describes what is implemented; what is verified live is stated where it is claimed.
 
 ## Inspiration
 Brokerage deals pass between teams (sales, documentation, legal, closing). Handoffs get sent and never accepted, and deals stall without anyone noticing.
 
 ## What it does
-A Jira app: a Control Center (Stalled Deals, Pending Handoffs, Team Workload), a Deal Intelligence issue panel, and a Rovo agent with 9 actions covering read, analysis (deal risk, handoff bottlenecks) and write. Sample deals are fictional and labelled SAMPLE DATA. Teamwork Graph data is labelled "Teamwork Graph (live)" when the call succeeds, or "Teamwork Graph (error)" when it fails. It reads by default; writes (create task, add comment) only after the user confirms in Rovo; never accepts or closes deals or handoffs. Humans decide.
+A Jira app: a Control Center (Stalled Deals, Pending Handoffs, Team Workload), a Deal Intelligence issue panel, and a Rovo agent with 9 actions covering read, analysis (deal risk, handoff bottlenecks) and write. Deals and handoffs are read live from Jira (labelled "Jira (live)"); on an empty site a "Load sample deals" button creates fictional sample issues. Teamwork Graph data is labelled "Teamwork Graph (live)" when the call succeeds, or "Teamwork Graph (error)" when it fails. It reads by default; writes (create task, add comment) only after the user confirms in Rovo; never accepts or closes deals or handoffs. Humans decide.
 
 ## Why it matters (impact)
 A brokerage deal rarely fails in one big moment. It slips in small gaps: Sales marks a buyer ready, Documentation waits for a file nobody knows is missing, Legal never accepts the handoff, and the closing date moves. In a team of a dozen people running many deals at once, nobody sees the quiet one until the client calls.
 
 Example (fictional sample data): a handoff to Legal is sent on Monday and never accepted. By Thursday the deal has no owner action, the workload view shows Legal already overloaded, and the closing slips a week. DealHandoff Radar surfaces this on day one: the Stalled Deals view lists it, Team Workload shows who is overloaded, and the Rovo agent explains the bottleneck and proposes a follow-up task. A human confirms before anything is written.
 
-Who it helps: brokerage coordinators and team leads who today track handoffs across chats and spreadsheets. What changes: missed handoffs become visible early, and a follow-up takes one confirmation instead of hunting for context. We make no claim about measured time or revenue saved; all deals shown are sample data.
+Who it helps: brokerage coordinators and team leads who today track handoffs across chats and spreadsheets. What changes: missed handoffs become visible early, and a follow-up takes one confirmation instead of hunting for context. We make no claim about measured time or revenue saved; the sample deals are fictional.
 
 ## How we built it
 Atlassian Forge (Custom UI for the two views, resolvers, Rovo agent and actions) on Jira Cloud. Teamwork Graph is called with `api.asUser().requestTeamworkGraph` and three read-only graph scopes, plus `read:jira-work` and `write:jira-work` for the two confirmed writes (create one Task, add one comment, both as the user). Unit tests use the Node test runner.
@@ -33,7 +33,7 @@ Calls run as the signed-in user (`api.asUser().requestTeamworkGraph`). Scopes: `
 
 - `SCRUM-2: Task 2 [In Progress]`
 
-**Verified live in Rovo** on the Forge demo site (production 4.2.0, SAMPLE DATA, a DHT test space): get-stalled-deals, analyze-deal-risk, analyze-handoff-bottlenecks, get-team-workload, get-linked-work (DHT-1 blocked by DHT-2, Teamwork Graph live), and create-follow-up-task and add-handoff-comment, each only after the Rovo "Please review" confirmation card. The Rovo live test used the Forge demo site because Rovo is not available on Free-plan sites.
+**Rovo, earlier check** on the Forge demo site (production 4.2.0, old built-in sample data): get-stalled-deals, analyze-deal-risk, analyze-handoff-bottlenecks, get-team-workload, get-linked-work (DHT-1 blocked by DHT-2, Teamwork Graph live), and create-follow-up-task and add-handoff-comment, each only after the Rovo "Please review" confirmation card. Rovo is not available on Free-plan sites, so it was tested on the Forge demo site. TODO: record the Rovo check of the Jira-backed build (4.3.0) here once it has been run and confirmed. Do not claim it before then.
 
 Writes use the scopes `read:jira-work` and `write:jira-work` and happen only after explicit confirmation in Rovo.
 
@@ -51,7 +51,7 @@ Clear data labelling (SAMPLE DATA vs live), an agent that reads by default and w
 Teamwork Graph calls only run as the user, scopes are per object type, and schema field names must be checked against the live API.
 
 ## What's next
-Replace sample deals with deals read from Jira issues, extend Teamwork Graph use to teams linked to a project, and move the views to UI Kit.
+Extend Teamwork Graph use to teams linked to a project, and move the views to UI Kit.
 
 ## Testing instructions
-Follow `docs/JUDGE_GUIDE.md`. Install on a Jira Cloud site, assign a Jira issue to yourself, open Apps > Real Estate Operations Hub > Team Workload and look for it in the "Teamwork Graph (live)" box. Then open any issue, click the app icon next to "+" in the issue header and choose Deal Intelligence to see linked/blocking work from Teamwork Graph. Rovo: see the verified-live Rovo list under "How we use Teamwork Graph"; the live test used the Forge demo site because Rovo is not available on Free-plan sites.
+Follow `docs/JUDGE_GUIDE.md`. Install on a Jira Cloud site, assign a Jira issue to yourself, open Apps > Real Estate Operations Hub > Team Workload and look for it in the "Teamwork Graph (live)" box. Then open any issue, click the app icon next to "+" in the issue header and choose Deal Intelligence to see linked/blocking work from Teamwork Graph. On a site with no deals, click "Load sample deals" in the Control Center first. Rovo: see the Rovo note under "How we use Teamwork Graph"; Rovo is not available on Free-plan sites.

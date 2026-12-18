@@ -1,32 +1,30 @@
-> **Note (development build 5.3.0):** the steps below describe the production 4.2.0 build, which uses built-in sample deals. In the development build the Control Center reads deals from Jira and, on an empty site, offers a **Load sample deals** button (see the README, "Jira data model").
-
 # Judge guide (one path)
 
 Demo video: https://youtu.be/_VbN7mEWnM4
 
-All deals shown in the app are **SAMPLE DATA** (fictional). Items labelled **Teamwork Graph (live)** are real data for whoever is signed in.
+Deals and handoffs are read live from Jira as you (labelled **Jira (live)**). The sample deals the app can create are fictional and say so in their description. Items labelled **Teamwork Graph (live)** are real data for whoever is signed in.
 
 1. **Install** the app on a Jira Cloud site and accept the requested permissions (read-only Teamwork Graph scopes, plus Jira read and write work, used only for the two confirmed write actions).
-2. Open **Apps > Real Estate Operations Hub** (the Control Center). Sample data loads automatically; there is no import step.
-3. **Stalled Deals** tab: sample deals stalled 5+ days, each with a handoff badge and next action.
-4. **Pending Handoffs** tab: sample handoffs that are SENT or AWAITING_ACCEPTANCE, with blockers.
+2. Open **Apps > Real Estate Operations Hub** (the Control Center). On a site with no issues labelled `deal` it shows an empty state: click **Load sample deals**, pick a project you can create issues in, confirm, and about 18 fictional issues are created (safe to repeat; a second run creates nothing).
+3. **Stalled Deals** tab: open deals with no Jira update for 7 days or a closing date in the past, with the reasons listed.
+4. **Pending Handoffs** tab: issues labelled `handoff` that are still in a To Do status, with blockers.
 5. **Team Workload** tab:
    - First, in Jira, **assign one or two issues to yourself** (the live box lists work assigned to you).
    - Top box, **Teamwork Graph (live)**: Jira work assigned to you, e.g. `SCRUM-1: Task 1 [To Do]`. This is verified live on the production install (3.0.0). If a call fails the box is labelled **Teamwork Graph (error)** and shows the error text.
    - The same box also lists your teams. This query is accepted by Teamwork Graph.
-   - Below, **SAMPLE DATA**: deal counts per sample team.
-6. **Issue panel**: open any Jira issue, click the **app icon next to "+" in the issue header** (the Apps menu) and choose **Deal Intelligence**. Panels are hidden until opened. For issues keyed `REOOPS-1` to `REOOPS-5` it shows the sample deal. For every issue it also has a "Linked and blocking work" box from Teamwork Graph, e.g. `SCRUM-2: Task 2 [In Progress]` on an issue that `SCRUM-2` blocks. This is verified live on the production install (3.0.0). If a call fails the badge reads **Teamwork Graph (error)** with the error text. To see it, link two issues first (for example, make one block the other).
+   - Below, deal counts per team, read from Jira.
+6. **Issue panel**: open any Jira issue, click the **app icon next to "+" in the issue header** (the Apps menu) and choose **Deal Intelligence**. Panels are hidden until opened. For a deal (or a handoff of a deal) it shows the deal read from Jira, for example status STALLED, closing date passed and its blocker. For every issue it also has a "Linked and blocking work" box from Teamwork Graph, e.g. `SCRUM-2: Task 2 [In Progress]` on an issue that `SCRUM-2` blocks. This is verified live on the production install (3.0.0). If a call fails the badge reads **Teamwork Graph (error)** with the error text. To see it, link two issues first (for example, make one block the other).
 7. **Rovo**: open the **Real Estate Operations Agent** and try:
    - "Show me all stalled deals"
    - "Which deals have missing handoffs?"
-   - "What is the team workload this week?" (also calls Teamwork Graph; verified live in Rovo on the demo site)
-   - "How risky is REOOPS-1 and what should we do next?" (analysis; SAMPLE DATA plus Teamwork Graph if available)
+   - "What is the team workload this week?" (also calls Teamwork Graph)
+   - "How risky is <deal key> and what should we do next?" (analysis; Jira data plus Teamwork Graph if available)
    - "Where are the handoff bottlenecks?" (analysis)
    - "Show work linked to SCRUM-1" (Teamwork Graph, live)
-   - "Create a follow-up task for REOOPS-1" (WRITE: Rovo shows what it will create and asks you to confirm; it then creates one Task labelled `dealhandoff`, default project SCRUM)
+   - "Create a follow-up task for <deal key>" (WRITE: Rovo shows what it will create and asks you to confirm; it then creates one Task labelled `dealhandoff`, by default in the deal's own project)
    - "Add a comment to SCRUM-1: ..." (WRITE: only after you confirm)
 
-The Rovo live test ran on the Forge demo site, because Rovo is not available on Free-plan sites. Writes use the scopes `read:jira-work` and `write:jira-work` and happen only after explicit confirmation in Rovo.
+Rovo is not available on Free-plan sites, so the Rovo check runs on the Forge demo site. Writes use the scopes `read:jira-work` and `write:jira-work` and happen only after explicit confirmation in Rovo.
 
 The app reads by default; writes (create task, add comment) only after the user confirms in Rovo; it never accepts or closes deals or handoffs. It does not transition, edit or delete issues.
 
@@ -35,7 +33,9 @@ The app reads by default; writes (create task, add comment) only after the user 
 | Item | Result |
 |---|---|
 | Unit tests (`npm test`) | passing |
+| Control Center (stalled, pending, at risk, workload) and Deal Intelligence panel on Jira data | verified live on the dev site (dealhandoff) |
+| Production 4.3.0 deploy | both sites up to date; demo site seeded in project DHT |
 | Assigned-work query (Team Workload tab) | verified live on production (3.0.0) |
 | Teams query (Team Workload tab) | accepted by Teamwork Graph |
 | Linked-work query (issue panel) | verified live on production (3.0.0) |
-| Rovo: get-stalled-deals, analyze-deal-risk, analyze-handoff-bottlenecks, get-team-workload, get-linked-work, create-follow-up-task, add-handoff-comment (writes only after the Rovo "Please review" card) | verified live on the Forge demo site (production 4.2.0, SAMPLE DATA) |
+| Rovo: get-stalled-deals, analyze-deal-risk, analyze-handoff-bottlenecks, get-team-workload, get-linked-work, create-follow-up-task, add-handoff-comment (writes only after the Rovo "Please review" card) | verified live on the Forge demo site on production 4.2.0 with the old built-in sample data. TODO: record the Rovo check of the Jira-backed build (4.3.0) here once it has been run and confirmed. Do not claim it before then. |
