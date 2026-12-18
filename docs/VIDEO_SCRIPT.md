@@ -1,6 +1,6 @@
 # Video script (v7, 4:34)
 
-Public video (v6, 4:17, before the Teamwork Graph team views): https://youtu.be/AVgYhLar7-Y. v7 (4:34) is built but not uploaded yet. Captions for v7: `docs/demo.srt` (the file now matches v7, so keep the v6 upload on its own subtitles until v7 replaces it).
+Public video (v7, 4:35): https://youtu.be/HzvtavNgt1I. Captions: `docs/demo.srt` (matches v7). The earlier version (v6) is unlisted on YouTube.
 
 Built by `tools/video/build_video.py` from the slide list in that file (the narration below is copied from it). Output: `DealHandoff_Radar_demo_v7.mp4`. Subtitles: `docs/demo.srt`.
 
