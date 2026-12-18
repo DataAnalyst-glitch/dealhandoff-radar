@@ -64,15 +64,24 @@ export async function mapLimit(items, limit, worker) {
 // Reads from Teamwork Graph, for the people who own the open deals/handoffs:
 //   teams of each owner  -> members of each of those teams -> assigned work of
 //   every person involved (owners first, then teammates, up to MAX_USERS).
+// `weights` (optional) maps accountId -> { hold, open }: how many stalled deals +
+// pending handoffs (`hold`) and open deals (`open`) that person has. It decides
+// WHICH owners and teams survive a cap (people with stalled work first) and
+// whether a cap truncated anything that matters. Without it every cut counts.
 // Returns plain data; never throws.
-export async function loadTeamGraph(requestTwg, ownerIds) {
+export async function loadTeamGraph(requestTwg, ownerIds, weights = null) {
+  const holdOf = (id) => weights?.[id]?.hold ?? 0;
+  const rank = (id) => holdOf(id) * 1000 + (weights?.[id]?.open ?? 0);
+  // True when losing this person could change what we report.
+  const owners_matter = (id) => !weights || holdOf(id) > 0;
   const errors = [];
   const note = (what, result) => errors.push({ what, error: result.error, errors: result.errors });
 
   // Unique owners, capped.
-  const owners = [...new Set(ownerIds.filter(Boolean))];
-  const cappedOwners = owners.length > MAX_USERS;
+  // People with the most stalled work come first, so a cap drops the least relevant.
+  const owners = [...new Set(ownerIds.filter(Boolean))].sort((a, b) => rank(b) - rank(a));
   const ownerList = owners.slice(0, MAX_USERS);
+  const cappedOwners = owners.slice(MAX_USERS).some(owners_matter);
 
   // Step 1: which teams is each owner in?
   const teamsByUser = {}; // accountId -> [{ id, name }]
@@ -88,9 +97,12 @@ export async function loadTeamGraph(requestTwg, ownerIds) {
   // Step 2: who is in those teams? (each distinct team is read once)
   const teamMap = new Map();
   for (const list of Object.values(teamsByUser)) for (const t of list) teamMap.set(t.id, t);
-  const allTeams = [...teamMap.values()].sort((a, b) => a.name.localeCompare(b.name));
-  const cappedTeams = allTeams.length > MAX_TEAMS;
+  // Teams of the people with stalled deals / pending handoffs come first.
+  const teamRank = (t) => ownerList.filter((id) => (teamsByUser[id] || []).some((x) => x.id === t.id)).reduce((n, id) => n + rank(id), 0);
+  const teamHolds = (t) => ownerList.some((id) => holdOf(id) > 0 && (teamsByUser[id] || []).some((x) => x.id === t.id));
+  const allTeams = [...teamMap.values()].sort((a, b) => teamRank(b) - teamRank(a) || a.name.localeCompare(b.name));
   const teamList = allTeams.slice(0, MAX_TEAMS);
+  const cappedTeams = allTeams.slice(MAX_TEAMS).some((t) => !weights || teamHolds(t));
   const memberResults = await mapLimit(teamList, CONCURRENCY, (t) =>
     runTwgQuery(requestTwg, TEAM_MEMBERS_QUERY, { teamAri: t.id }, 'atlassianTeamMembers')
   );
@@ -107,8 +119,11 @@ export async function loadTeamGraph(requestTwg, ownerIds) {
   for (const id of ownerList) people.set(id, null);
   for (const list of Object.values(membersByTeam)) for (const m of list) people.set(m.accountId, m.name);
   const peopleIds = [...people.keys()];
-  const cappedPeople = peopleIds.length > MAX_USERS;
   const workIds = peopleIds.slice(0, MAX_USERS);
+  // Dropped teammates only matter when they sit in a team that holds stalled work.
+  const cappedPeople = peopleIds.slice(MAX_USERS).some(
+    (id) => !weights || teamList.some((t) => teamHolds(t) && (membersByTeam[t.id] || []).some((m) => m.accountId === id))
+  );
   const workResults = await mapLimit(workIds, CONCURRENCY, (id) =>
     runTwgQuery(requestTwg, ASSIGNED_WORK_QUERY, { userId: buildUserAri(id) }, 'atlassianUserAssignedJiraWorkItems')
   );
@@ -194,16 +209,55 @@ export function buildTeamBottlenecks(portfolio, graph) {
     });
   }
 
+  // Teams with no open deal and no pending handoff have nothing to show: hide them
+  // (the count is reported so nothing disappears silently).
+  const visible = teamRows.filter((r) => r.openDeals > 0 || r.pendingHandoffs > 0);
+  const hiddenTeams = teamRows.length - visible.length;
+
   // Bottleneck = the team holding the most stalled deals + pending handoffs.
+  // A single team is named ONLY when it strictly has the most. A tie (typical
+  // when one owner belongs to several teams, so each team counts the same deals)
+  // is reported as a tie, never resolved by picking one.
   const score = (r) => r.stalled + r.pendingHandoffs;
-  const ranked = [...teamRows].sort((a, b) => score(b) - score(a) || b.stalled - a.stalled || a.name.localeCompare(b.name));
-  const top = ranked[0];
-  const tied = top && score(top) > 0 ? ranked.filter((r) => score(r) === score(top) && r.stalled === top.stalled) : [];
-  const teams = ranked.map((r) => ({ ...r, holds: score(r), isBottleneck: Boolean(top) && score(top) > 0 && r === top }));
+  const ranked = [...visible].sort((a, b) => score(b) - score(a) || b.stalled - a.stalled || a.name.localeCompare(b.name));
+  const topScore = ranked.length ? score(ranked[0]) : 0;
+  const leaders = topScore > 0 ? ranked.filter((r) => score(r) === topScore) : [];
+  const single = leaders.length === 1 ? leaders[0] : null;
+  const tied = leaders.length > 1 ? leaders : null;
+  const itemsOf = (r) => [...r.dealKeys, ...r.handoffKeys].sort().join(',');
+  const sameItems = tied ? tied.every((r) => itemsOf(r) === itemsOf(tied[0])) : false;
+  const unique = (list) => [...new Set(list)];
+
+  let bottleneck;
+  if (single) {
+    bottleneck = {
+      kind: 'single',
+      teams: [single.name],
+      dealKeys: single.dealKeys,
+      handoffKeys: single.handoffKeys,
+      text: `Bottleneck team: ${single.name} holds the most stalled deals and pending handoffs (${single.stalled} stalled, ${single.pendingHandoffs} pending).`
+    };
+  } else if (tied) {
+    bottleneck = {
+      kind: 'tie',
+      teams: tied.map((r) => r.name),
+      dealKeys: unique(tied.flatMap((r) => r.dealKeys)),
+      handoffKeys: unique(tied.flatMap((r) => r.handoffKeys)),
+      text: sameItems
+        ? `No single bottleneck: ${tied.length} teams share the same stalled deals (because the owner belongs to several teams).`
+        : `No single bottleneck: ${tied.length} teams are tied with ${topScore} stalled deals and pending handoffs each.`
+    };
+  } else {
+    bottleneck = { kind: 'none', teams: [], dealKeys: [], handoffKeys: [], text: 'No team holds stalled deals or pending handoffs right now.' };
+  }
+
+  const teams = ranked.map((r) => ({ ...r, holds: score(r), isBottleneck: r === single }));
   return {
     teams,
-    bottleneckTeam: top && score(top) > 0 ? top.name : null,
-    tie: tied.length > 1 ? tied.map((r) => r.name) : null,
+    hiddenTeams,
+    bottleneck,
+    bottleneckTeam: single ? single.name : null,
+    tie: tied ? tied.map((r) => r.name) : null,
     noTeam: {
       owners: [...noTeam.owners].sort(),
       openDeals: noTeam.openDeals,
@@ -299,8 +353,20 @@ export async function buildTeamInsights(requestTwg, portfolio, cloudId) {
     ...portfolio.deals.map((d) => d.assigneeId),
     ...pending.map(handoffOwnerId)
   ];
+  // How much stalled work each person holds: decides what survives a cap.
+  const weights = {};
+  const weigh = (id, field) => {
+    if (!id) return;
+    weights[id] = weights[id] || { hold: 0, open: 0 };
+    weights[id][field]++;
+  };
+  for (const d of portfolio.deals) {
+    weigh(d.assigneeId, 'open');
+    if (d.status === 'STALLED') weigh(d.assigneeId, 'hold');
+  }
+  for (const p of pending) weigh(handoffOwnerId(p), 'hold');
   const [graph, linked] = await Promise.all([
-    loadTeamGraph(requestTwg, ownerIds),
+    loadTeamGraph(requestTwg, ownerIds, weights),
     cloudId
       ? loadLinkedWorkBatch(requestTwg, cloudId, stalledDeals, portfolio.handoffs.map((h) => h.key))
       : Promise.resolve({ byDeal: null, skipped: 0 })
@@ -323,15 +389,17 @@ export async function buildTeamInsights(requestTwg, portfolio, cloudId) {
     };
   });
 
-  // The bottleneck team's blockers, taken from the same graph reads.
+  // Open linked work behind the bottleneck's stalled deals. For a tie the shared
+  // deals are listed ONCE (not per team): deals are de-duplicated by key.
   const bottleneckBlockers = [];
-  if (groups.bottleneckTeam) {
-    const row = groups.teams.find((t) => t.isBottleneck);
-    for (const s of stalled.filter((x) => row.dealKeys.includes(x.dealRef))) {
-      if (s.linkedWork.status !== 'OK') continue;
-      for (const i of s.linkedWork.items.filter((x) => !x.done)) {
-        bottleneckBlockers.push({ dealRef: s.dealRef, key: i.key, title: i.title, stage: i.stage, blocker: i.blocker });
-      }
+  const seen = new Set();
+  for (const s of stalled.filter((x) => groups.bottleneck.dealKeys.includes(x.dealRef))) {
+    if (s.linkedWork.status !== 'OK') continue;
+    for (const i of s.linkedWork.items.filter((x) => !x.done)) {
+      const id = `${s.dealRef}:${i.key}`;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      bottleneckBlockers.push({ dealRef: s.dealRef, key: i.key, title: i.title, stage: i.stage, blocker: i.blocker });
     }
   }
 
