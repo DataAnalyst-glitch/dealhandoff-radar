@@ -2,3 +2,8 @@ node_modules/
 .idea/
 
 /.forge/
+tools/video/shots/
+tools/video/audio/
+tools/video/clips/
+tools/video/out/
+tools/video/check/
