@@ -11,7 +11,7 @@ A Forge app for Jira that helps a real estate brokerage see stalled deals, pendi
 > - **Verified live on the dev site:** Control Center shows 3 stalled deals, 4 pending handoffs and 2 at risk, labelled "Jira (live)"; Team Workload is labelled "Teamwork Graph (live)"; the Deal Intelligence panel on SCRUM-84 shows STALLED, closing date passed, blocker SCRUM-77. The empty state ("Load sample deals") was verified at resolver level.
 > - **Production:** 4.3.0 deployed and both sites report up to date. The demo site was seeded with the sample deals in its own project, DHT (8 deals, 7 handoffs; re-running the seed creates nothing).
 > - **Earlier Teamwork Graph checks:** the assigned-work query (`atlassianUserAssignedJiraWorkItems`) and the linked-work query (`jiraWorkItemHierarchy`) were verified live on production 3.0.0; the teams query (`atlassianUserInTeams`) is accepted.
-> - **Rovo:** an earlier check passed on production 4.2.0 with the old built-in sample data. TODO: record the Rovo check of the Jira-backed build (4.3.0) here once it has been run and confirmed. Do not claim it before then. Rovo is not available on Free-plan sites, so it runs on the Forge demo site.
+> - **Rovo:** an earlier check passed on production 4.2.0 with the old built-in sample data. On the Jira-backed build: verified in Rovo chat on production 4.3.0 (3 prompts; see docs/eval/rovo-v5.md): stalled deals, deal risk with Teamwork Graph linked work, and handoff bottlenecks. Write actions were only offered confirm-first, not run live on 4.3.0. Rovo is not available on Free-plan sites, so it runs on the Forge demo site.
 > - Writes use the scopes `read:jira-work` and `write:jira-work` and happen only after explicit confirmation in Rovo.
 
 ## Names used
