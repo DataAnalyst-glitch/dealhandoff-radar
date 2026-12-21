@@ -6,6 +6,16 @@ License: [MIT](LICENSE)
 
 A Forge app for Jira that helps a real estate brokerage see stalled deals, pending handoffs and team workload. **It reads by default; writes (create task, add comment) only after the user confirms in Rovo; never accepts or closes deals or handoffs. Humans decide.**
 
+## Install (one click)
+
+https://developer.atlassian.com/console/install/7635ae25-2d08-428f-86f2-6e4a2bee1f00?signature=AYABeFiELxLYsnBRAFmyQwtqCJsAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucB1FBf937tvaZDg%2F2Stt8QggAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDPGZh2nj9CLodCuE8wIBEIA7Bs2aCPAfd%2BbIMeFO2wff2HOUOshB5%2FjIqJsRB49ClNpoWYuip1gQYD4NPC0H6%2B4drQy3%2FKIRU%2FS00tQAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgFe0pLm3HpKCDbMQG9TQoWmAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMhmbyuj7QPugephgxAgEQgDsnzJubmwq5hreadKTbiRVEHoEeheg0SWgdNotGpEtlm2rFqKIz5dwlo2SOooEWeolCCm8sLHtK2Duk5gAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAfP88Fn70LQLnNNw45%2B16GIAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAw%2FyncTjUNbQ0szfYYCARCAO0%2FdmUoUz6vjmbUaRBW%2F9zMzcqBC8bVZGbIqdzayo0w3dPZd2A5cGMc8Wl1tla5jIs0NT72c9gXBUF%2BhAgAAAAAMAAAQAAAAAAAAAAAAAAAAAA74jzDqH8hSJzOkQUYnz4L%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADKl%2B1phkGUyzjfQjXEgdka61j4ky3wKNgWb9sM5LMAIt1Dqy4%2BLjD0sqFdo7qPIquydfnFavlJCmAkUq1GT6YJMU7M%3D&product=jira
+
+Choose your Jira site, no configuration needed. Then open Apps > Real Estate Operations Hub and click 'Load sample deals' if the site has no deals.
+
+## Architecture
+
+![DealHandoff Radar architecture](docs/img/architecture.png)
+
 > **Status: Jira is the source of truth.** Deals and handoffs are read live from Jira (not from built-in sample data). Production runs app version 4.5.0 and development runs 5.14.0 from the same code; both are installed on the dealhandoff site and the one-atlas-zugj Forge demo site (Jira only). Nine Rovo actions, plus `read:jira-work` and `write:jira-work`.
 >
 > - **Verified live on the dev site:** Control Center shows 3 stalled deals, 4 pending handoffs and 2 at risk, labelled "Jira (live)"; Team Workload is labelled "Teamwork Graph (live)"; the Deal Intelligence panel on SCRUM-84 shows STALLED, closing date passed, blocker SCRUM-77. The empty state ("Load sample deals") was verified at resolver level.
