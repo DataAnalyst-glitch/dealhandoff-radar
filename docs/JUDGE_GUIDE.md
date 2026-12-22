@@ -31,7 +31,7 @@ The app reads by default; writes (create task, add comment) only after the user 
 ## Testing the team views
 
 The Team Bottleneck tab needs at least one Atlassian team on the site, containing a person who is assigned to deal issues:
-1. In Atlassian Administration, create a team and add an assignee of the deal issues to it. Add a second member (with Jira access) to also see a capacity suggestion.
+1. In the Jira sidebar, open **Teams**, choose **Create a team**, type any name and press **Create**. You are added as a member, and some of the sample deals are assigned to whoever loaded them, so one team is enough. (Checked on a separate test account and site, production build, 22 Dec 2026.) For your own deals, add an assignee of the deal issues to the team. Add a second member (with Jira access) to also see a capacity suggestion.
 2. Open Settings (gear icon) > Marketplace apps > Real Estate Operations Hub. **Team Bottleneck** is the first tab: it groups stalled deals and pending handoffs by team. A single team is highlighted as the bottleneck only when it strictly has the most; on a tie it says "No single bottleneck" and lists the shared stalled deals and blockers once. Teams with nothing to show are hidden. Without any team it shows an explicit empty state.
 3. On **Stalled Deals**, each deal shows "Why stalled" (linked or blocking work from Teamwork Graph) and "Who has capacity" (a read-only suggestion; nothing is reassigned).
 
