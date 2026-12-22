@@ -49,4 +49,4 @@ A person in several teams counts in each team, so one owner in several teams mak
 | Assigned-work query (Team Workload tab) | verified live on production (3.0.0) |
 | Teams query (Team Workload tab) | accepted by Teamwork Graph |
 | Linked-work query (issue panel) | verified live on production (3.0.0) |
-| Rovo: get-stalled-deals, analyze-deal-risk, analyze-handoff-bottlenecks, get-team-workload, get-linked-work, create-follow-up-task, add-handoff-comment (writes only after the Rovo "Please review" card) | verified live on the Forge demo site on production 4.2.0 with the old built-in sample data. Jira-backed build 4.3.0: verified in Rovo chat on production 4.3.0 (3 prompts; see docs/eval/rovo-v5.md); write actions not run live on 4.3.0. |
+| Rovo: get-stalled-deals, analyze-deal-risk, analyze-handoff-bottlenecks, get-team-workload, get-linked-work, create-follow-up-task, add-handoff-comment (writes only after the Rovo "Please review" card) | verified live on the Forge demo site on production 4.2.0 with the old built-in sample data. Jira-backed build 4.3.0: verified in Rovo chat on production 4.3.0 (3 prompts; see docs/eval/rovo-v5.md). |

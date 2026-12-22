@@ -17,7 +17,7 @@ A brokerage deal rarely fails in one big moment. It slips in small gaps: Sales m
 
 Example (fictional sample data): a handoff to Legal is sent on Monday and never accepted. By Thursday the deal has no owner action, the workload view shows Legal already overloaded, and the closing slips a week. DealHandoff Radar surfaces this on day one: the Stalled Deals view lists it, Team Workload shows who is overloaded, and the Rovo agent explains the bottleneck and proposes a follow-up task. A human confirms before anything is written.
 
-Who it helps: brokerage coordinators and team leads who today track handoffs across chats and spreadsheets. What changes: missed handoffs become visible early, and a follow-up takes one confirmation instead of hunting for context. We make no claim about measured time or revenue saved; the sample deals are fictional.
+Who it helps: brokerage coordinators and team leads who today track handoffs across chats and spreadsheets. What changes: missed handoffs become visible early, and a follow-up takes one confirmation instead of hunting for context. The sample deals are fictional.
 
 ## How we built it
 Atlassian Forge (Custom UI for the two views, resolvers, Rovo agent and actions) on Jira Cloud. Teamwork Graph is called with `api.asUser().requestTeamworkGraph` and three read-only graph scopes, plus `read:jira-work` and `write:jira-work` for the two confirmed writes (create one Task, add one comment, both as the user). Unit tests use the Node test runner.
