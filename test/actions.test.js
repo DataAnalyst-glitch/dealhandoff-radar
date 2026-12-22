@@ -19,7 +19,9 @@ let jiraReply = () => ok({ id: '10001', key: 'SCRUM-9', fields: { summary: 's' }
 
 // Deals and handoffs as Jira would return them (never the app's own data).
 const deal1 = issue('DH-1', 'Plot 42', { category: 'indeterminate', assignee: 'Priya', due: '2026-12-10', updated: '2026-12-05T10:00:00.000+0000', links: [isBlockedBy('DH-9', 'new', 'KYC pending')] });
-const deal3 = issue('DH-3', 'Villa 7', { category: 'indeterminate', assignee: 'Anita', due: '2027-03-01' });
+// DH-3 is the healthy deal, so its dates stay relative to today (fixed dates would make it stall over time).
+const daysFromNow = (n) => new Date(Date.now() + n * 86400000).toISOString();
+const deal3 = issue('DH-3', 'Villa 7', { category: 'indeterminate', assignee: 'Anita', updated: daysFromNow(-1), due: daysFromNow(60).slice(0, 10) });
 const handoff = issue('DH-5', 'Handoff to Legal', { category: 'new', assignee: 'Lena', labels: ['handoff'], links: [relatesTo('DH-1')] });
 const handoffJql = (k) => `labels = "handoff" AND (parent = "${k}" OR issue in linkedIssues("${k}"))`;
 const SEARCH = {
