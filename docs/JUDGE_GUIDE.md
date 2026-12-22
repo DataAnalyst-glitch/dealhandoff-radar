@@ -5,7 +5,7 @@ Demo video: https://youtu.be/4P7cZSgqyAc (4:42, with captions provided: docs/dem
 Deals and handoffs are read live from Jira as you (labelled **Jira (live)**). The sample deals the app can create are fictional and say so in their description. Items labelled **Teamwork Graph (live)** are real data for whoever is signed in.
 
 1. **Install** the app on a Jira Cloud site and accept the requested permissions (read-only Teamwork Graph scopes, plus Jira read and write work, used only for the two confirmed write actions).
-2. Open **Apps > Real Estate Operations Hub** (the Control Center). On a site with no issues labelled `deal` it shows an empty state: click **Load sample deals**, pick a project you can create issues in, confirm, and about 18 fictional issues are created (safe to repeat; a second run creates nothing).
+2. Open **Settings (gear icon) > Marketplace apps > Real Estate Operations Hub** as a Jira admin (the Control Center). On a site with no issues labelled `deal` it shows an empty state: click **Load sample deals**, pick a project you can create issues in, confirm, and about 18 fictional issues are created (safe to repeat; a second run creates nothing).
 3. **Stalled Deals** tab: open deals with no Jira update for 7 days or a closing date in the past, with the reasons listed.
 4. **Pending Handoffs** tab: issues labelled `handoff` that are still in a To Do status, with blockers.
 5. **Team Workload** tab:
@@ -32,7 +32,7 @@ The app reads by default; writes (create task, add comment) only after the user 
 
 The Team Bottleneck tab needs at least one Atlassian team on the site, containing a person who is assigned to deal issues:
 1. In Atlassian Administration, create a team and add an assignee of the deal issues to it. Add a second member (with Jira access) to also see a capacity suggestion.
-2. Open Apps > Real Estate Operations Hub. **Team Bottleneck** is the first tab: it groups stalled deals and pending handoffs by team. A single team is highlighted as the bottleneck only when it strictly has the most; on a tie it says "No single bottleneck" and lists the shared stalled deals and blockers once. Teams with nothing to show are hidden. Without any team it shows an explicit empty state.
+2. Open Settings (gear icon) > Marketplace apps > Real Estate Operations Hub. **Team Bottleneck** is the first tab: it groups stalled deals and pending handoffs by team. A single team is highlighted as the bottleneck only when it strictly has the most; on a tie it says "No single bottleneck" and lists the shared stalled deals and blockers once. Teams with nothing to show are hidden. Without any team it shows an explicit empty state.
 3. On **Stalled Deals**, each deal shows "Why stalled" (linked or blocking work from Teamwork Graph) and "Who has capacity" (a read-only suggestion; nothing is reassigned).
 
 A person in several teams counts in each team, so one owner in several teams makes those teams tie: the tab then reports "No single bottleneck: N teams share the same stalled deals (because the owner belongs to several teams)" instead of naming one. When a cap applies, teams of people holding stalled work are read first and the partial-view notice appears only if something relevant was cut.
